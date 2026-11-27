@@ -1,0 +1,9 @@
+//! Local inspection of sensitive data in text.
+
+mod detectors;
+mod harness;
+mod policy;
+mod redact;
+
+pub use harness::{Decision, InspectionError, MAX_INPUT_BYTES, inspect};
+pub use policy::Action;

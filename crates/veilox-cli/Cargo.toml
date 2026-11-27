@@ -1,0 +1,13 @@
+[package]
+name = "veilox-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "veilox"
+path = "src/main.rs"
+
+[dependencies]
+veilox-core = { path = "../veilox-core" }
