@@ -1,4 +1,4 @@
-use crate::detectors::Findings;
+use crate::detectors::{Finding, RuleId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -7,12 +7,15 @@ pub enum Action {
     Block,
 }
 
-pub(super) fn decide(findings: &Findings) -> Action {
-    if findings.private_key_count > 0 {
+pub(super) fn decide(findings: &[Finding]) -> Action {
+    if findings
+        .iter()
+        .any(|finding| finding.rule_id != RuleId::Email)
+    {
         Action::Block
-    } else if findings.email_count > 0 {
-        Action::Redact
-    } else {
+    } else if findings.is_empty() {
         Action::Allow
+    } else {
+        Action::Redact
     }
 }

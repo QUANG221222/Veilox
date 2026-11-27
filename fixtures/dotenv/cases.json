@@ -1,0 +1,143 @@
+[
+  {
+    "id": "provider-prefix-and-lowercase",
+    "text": "export openai_api_key=fixture-provider-v1",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.api_key_assignment",
+        "value": "fixture-provider-v1"
+      }
+    ]
+  },
+  {
+    "id": "github-token",
+    "text": "GITHUB_TOKEN = \"fixture-github-token\"",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.token_assignment",
+        "value": "fixture-github-token"
+      }
+    ]
+  },
+  {
+    "id": "refresh-token-and-windows-newlines",
+    "text": "API_KEY=\"your-api-key-here\"\r\nREFRESH_TOKEN=fixture-refresh-v2\r\n",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.token_assignment",
+        "value": "fixture-refresh-v2"
+      }
+    ]
+  },
+  {
+    "id": "unquoted-password",
+    "text": "DB_PASSWORD=fixture-db-password",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.password_assignment",
+        "value": "fixture-db-password"
+      }
+    ]
+  },
+  {
+    "id": "quoted-hash-kept",
+    "text": "PGPASSWORD='fixture#kept' # comment",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.password_assignment",
+        "value": "fixture#kept"
+      }
+    ]
+  },
+  {
+    "id": "annotations-and-commented-fields",
+    "text": "# API_KEY=fixture-commented\nPORT=3000 # DB_PASSWORD=fixture-note\nTOKEN=CHANGE_ME # API_KEY=fixture-note",
+    "action": "allow",
+    "findings": []
+  },
+  {
+    "id": "empty-values",
+    "text": "API_KEY=\nDB_PASSWORD=''\nACCESS_TOKEN=   # value is unset\nGITHUB_TOKEN=\"   \"",
+    "action": "allow",
+    "findings": []
+  },
+  {
+    "id": "masked-values",
+    "text": "DB_PASSWORD=XXXxxx\nAPI_KEY=***\nAUTH_TOKEN=[redacted_email]\nTOKEN=<redacted>",
+    "action": "allow",
+    "findings": []
+  },
+  {
+    "id": "explicit-placeholders",
+    "text": "PASSWORD=replace-me\nOPENAI_API_KEY=<API_KEY>\nREFRESH_TOKEN=your_token_here\nDB_PASSWORD=\"<your-password>\"\nSESSION_TOKEN=example",
+    "action": "allow",
+    "findings": []
+  },
+  {
+    "id": "empty-env-references",
+    "text": "API_KEY=${OPENAI_API_KEY}\nDB_PASSWORD=\"$DATABASE_PASSWORD\"\nAPI_TOKEN=$ACCESS_TOKEN",
+    "action": "allow",
+    "findings": []
+  },
+  {
+    "id": "single-quoted-reference-is-literal",
+    "text": "DB_PASSWORD='${DB_PASSWORD}'",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.password_assignment",
+        "value": "${DB_PASSWORD}"
+      }
+    ]
+  },
+  {
+    "id": "placeholder-with-inline-dotenv-comment",
+    "text": "API_KEY=YOUR_API_KEY# configure locally\nPASSWORD=\"changeme\"# optional",
+    "action": "allow",
+    "findings": []
+  },
+  {
+    "id": "placeholder-word-alone",
+    "text": "DB_PASSWORD=placeholder\nAPI_KEY=your-api-key-here",
+    "action": "allow",
+    "findings": []
+  },
+  {
+    "id": "placeholder-prefix-is-not-exempt",
+    "text": "DB_PASSWORD=changeme-suffix",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.password_assignment",
+        "value": "changeme-suffix"
+      }
+    ]
+  },
+  {
+    "id": "unicode-value-and-offset",
+    "text": "export DB_PASSWORD=\"Mật khẩu 🔐 giả lập\"",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.password_assignment",
+        "value": "Mật khẩu 🔐 giả lập"
+      }
+    ]
+  },
+  {
+    "id": "ignore-malformed-line-then-inspect-next-line",
+    "text": "DB_PASSWORD=\"unterminated\nAPI_KEY=fixture-next-line",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.api_key_assignment",
+        "value": "fixture-next-line"
+      }
+    ]
+  }
+]

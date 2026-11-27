@@ -5,5 +5,6 @@ mod harness;
 mod policy;
 mod redact;
 
+pub use detectors::{Finding, RuleId};
 pub use harness::{Decision, InspectionError, MAX_INPUT_BYTES, inspect};
 pub use policy::Action;

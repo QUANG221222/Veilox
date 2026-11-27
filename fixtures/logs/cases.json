@@ -1,0 +1,223 @@
+[
+  {
+    "id": "logfmt-api",
+    "text": "[INFO] request=42 api_key=fixture-api-v3",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.api_key_assignment",
+        "value": "fixture-api-v3"
+      }
+    ]
+  },
+  {
+    "id": "logfmt-hyphen-field",
+    "text": "event=check api-key=fixture-hyphen-v4",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.api_key_assignment",
+        "value": "fixture-hyphen-v4"
+      }
+    ]
+  },
+  {
+    "id": "plain-bearer-with-unicode-prefix",
+    "text": "⚙️ Truy cập Authorization: bEaReR fixture.bearer-4 output=ok",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.bearer_authorization",
+        "value": "fixture.bearer-4"
+      }
+    ]
+  },
+  {
+    "id": "quoted-bearer-json",
+    "text": "{\"level\":\"debug\",\"Authorization\":\"Bearer   fixture-bearer-9\"}",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.bearer_authorization",
+        "value": "fixture-bearer-9"
+      }
+    ]
+  },
+  {
+    "id": "quoted-password-with-spaces",
+    "text": "level=warn password='fixture pass with spaces'",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.password_assignment",
+        "value": "fixture pass with spaces"
+      }
+    ]
+  },
+  {
+    "id": "escaped-quote-json",
+    "text": "{\"password\":\"fixture\\\"pass\"}",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.password_assignment",
+        "value": "fixture\\\"pass"
+      }
+    ]
+  },
+  {
+    "id": "escaped-backslash-dotenv-in-log",
+    "text": "event=test DB_PASSWORD=\"fixture\\\\secret\"",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.password_assignment",
+        "value": "fixture\\\\secret"
+      }
+    ]
+  },
+  {
+    "id": "logfmt-two-secrets",
+    "text": "event=login access_token=fixture-access-1 password=fixture-pass-2",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.token_assignment",
+        "value": "fixture-access-1"
+      },
+      {
+        "rule": "credential.password_assignment",
+        "value": "fixture-pass-2"
+      }
+    ]
+  },
+  {
+    "id": "repeat-same-rule-and-value",
+    "text": "AUTH_TOKEN=fixture-repeat AUTH_TOKEN=fixture-repeat",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.token_assignment",
+        "value": "fixture-repeat",
+        "occurrence": 0
+      },
+      {
+        "rule": "credential.token_assignment",
+        "value": "fixture-repeat",
+        "occurrence": 1
+      }
+    ]
+  },
+  {
+    "id": "blank-field-before-another-field",
+    "text": "level=info api_key= AUTH_TOKEN=fixture-next",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.token_assignment",
+        "value": "fixture-next"
+      }
+    ]
+  },
+  {
+    "id": "json-scrubbed-and-placeholder",
+    "text": "{\"password\":\"[REDACTED]\",\"api_key\":\"your-api-key-here\",\"access_token\":null}",
+    "action": "allow",
+    "findings": []
+  },
+  {
+    "id": "header-scrubbed",
+    "text": "Authorization: Bearer ***",
+    "action": "allow",
+    "findings": []
+  },
+  {
+    "id": "non-bearer-scheme",
+    "text": "Authorization: Basic Zml4dHVyZQ==",
+    "action": "allow",
+    "findings": []
+  },
+  {
+    "id": "missing-bearer-value",
+    "text": "Authorization: Bearer",
+    "action": "allow",
+    "findings": []
+  },
+  {
+    "id": "example-metadata",
+    "text": "event=authentication token_count=7 password_reset=true api_key_status=missing",
+    "action": "allow",
+    "findings": []
+  },
+  {
+    "id": "plaintext-password-label",
+    "text": "Password: set by the deployment environment",
+    "action": "allow",
+    "findings": []
+  },
+  {
+    "id": "message-plain-logfmt-documentation",
+    "text": "level=info message=\"set password=fixture-inside-message in the parser test\"",
+    "action": "allow",
+    "findings": []
+  },
+  {
+    "id": "block-and-email-overlap",
+    "text": "password=developer@example.com",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "pii.email",
+        "value": "developer@example.com"
+      },
+      {
+        "rule": "credential.password_assignment",
+        "value": "developer@example.com"
+      }
+    ]
+  },
+  {
+    "id": "email-and-clean-secret-field",
+    "text": "event=notice contact=demo@example.com token=REDACTED",
+    "action": "redact",
+    "findings": [
+      {
+        "rule": "pii.email",
+        "value": "demo@example.com"
+      }
+    ],
+    "sanitized_text": "event=notice contact=[REDACTED_EMAIL] token=REDACTED"
+  },
+  {
+    "id": "placeholder-substring-is-still-a-match",
+    "text": "warning: password=not_a_placeholder_256",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.password_assignment",
+        "value": "not_a_placeholder_256"
+      }
+    ]
+  },
+  {
+    "id": "known-fields-ignore-case",
+    "text": "{\"Api_Key\":\"fixture-cased-val\",\"DaTaBaSe_PaSsWoRd\":\"fixture-case-pass\"}",
+    "action": "block",
+    "findings": [
+      {
+        "rule": "credential.api_key_assignment",
+        "value": "fixture-cased-val"
+      },
+      {
+        "rule": "credential.password_assignment",
+        "value": "fixture-case-pass"
+      }
+    ]
+  },
+  {
+    "id": "unicode-identifier-is-not-a-known-key",
+    "text": "événement épassword=fixture-unrelated",
+    "action": "allow",
+    "findings": []
+  }
+]

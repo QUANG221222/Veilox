@@ -1,4 +1,7 @@
-use crate::{detectors, policy, redact};
+use crate::{
+    detectors::{self, Finding},
+    policy, redact,
+};
 use policy::Action;
 use std::fmt;
 
@@ -7,6 +10,7 @@ pub const MAX_INPUT_BYTES: usize = 64 * 1024;
 pub struct Decision {
     pub action: Action,
     pub finding_count: usize,
+    pub findings: Vec<Finding>,
     pub sanitized_text: Option<String>,
 }
 
@@ -40,7 +44,7 @@ pub fn inspect(text: &str) -> Result<Decision, InspectionError> {
 
     let sanitized_text = if action == Action::Redact {
         let sanitized = redact::redact_emails(text);
-        if sanitized.len() > MAX_INPUT_BYTES || detectors::has_findings(&sanitized) {
+        if sanitized.len() > MAX_INPUT_BYTES || !detectors::detect(&sanitized).is_empty() {
             return Err(InspectionError::RedactionVerificationFailed);
         }
         Some(sanitized.into_owned())
@@ -50,7 +54,8 @@ pub fn inspect(text: &str) -> Result<Decision, InspectionError> {
 
     Ok(Decision {
         action,
-        finding_count: findings.email_count + findings.private_key_count,
+        finding_count: findings.len(),
+        findings,
         sanitized_text,
     })
 }

@@ -1,6 +1,6 @@
 # VEILOX
 
-VEILOX is a local-first security harness for developers who paste logs or `.env` text into AI chat while debugging. This version includes a React desktop app, a Rust inspection library and a terminal tool. Its first rules detect common email addresses and recognized PEM or OpenSSH private key headers.
+VEILOX is a local-first security harness for developers who paste logs or `.env` text into AI chat while debugging. This version includes a React desktop app, a Rust inspection library and a terminal tool. Core detects common email addresses, recognized private key headers and credentials in supported log and dotenv fields.
 
 ## What works today
 
@@ -8,11 +8,21 @@ VEILOX is a local-first security harness for developers who paste logs or `.env`
 | --- | --- | --- |
 | Text with no match | Allow | The original text stays with the caller. |
 | A recognized email address | Redact | Core replaces it with `[REDACTED_EMAIL]` and checks the result again. |
-| A recognized private key header | Block | Core returns the blocking decision with no replacement text. |
+| A recognized API key, token, password or private key header | Block | Core returns the blocking decision with no replacement text. |
 
 Checks run on the machine and accept up to 64 KiB of UTF-8 text. The CLI prints the decision and finding count. It does not echo the original or redacted text. An Allow result means the current rules found no match.
 
-The next milestone adds API key, token and password rules and verifies supported ChatGPT Web Send paths in Chrome. The desktop Playground can inspect text through Rust Core. Browser enforcement, configurable policy and persistent desktop history are planned. See the [concept brief](concepts_brief.md) for the roadmap.
+The next milestone verifies supported ChatGPT Web Send paths in Chrome. The desktop Playground can inspect text through Rust Core. Browser enforcement, configurable policy and persistent desktop history are planned. See the [concept brief](concepts_brief.md) for the roadmap.
+
+### Credential rules for logs and dotenv text
+
+Core checks named credential fields in dotenv assignments, logfmt and quoted JSON log fields. Examples include `API_KEY`, fields ending in `_API_KEY`, `ACCESS_TOKEN`, `DB_PASSWORD`, and `Authorization: Bearer …`. Empty values, recognized environment references, masks such as `***`, and exact placeholders such as `YOUR_API_KEY` or `changeme` are skipped by the credential rules. Existing email and private key rules also run over the input.
+
+Use the [log](fixtures/logs/cases.json) and [dotenv](fixtures/dotenv/cases.json) synthetic examples to see the current matching boundaries. The rules cover named fields and supported headers. Unlabeled values and nested or multiline quoted credentials are outside this coverage.
+
+```bash
+cargo test --locked -p veilox-core --test credential_corpus
+```
 
 ## Quick start
 
@@ -75,10 +85,8 @@ veilox/
 │   │   │   │   ├── lib.rs              # Public API
 │   │   │   │   ├── harness.rs          # Validate, detect, decide, redact, verify
 │   │   │   │   ├── detectors/
-│   │   │   │   │   ├── mod.rs          # Current email and private-key header rules
-│   │   │   │   │   ├── api_key.rs       # [planned]
-│   │   │   │   │   ├── token.rs         # [planned]
-│   │   │   │   │   └── password.rs      # [planned]
+│   │   │   │   │   ├── mod.rs          # Findings, email and private key rules
+│   │   │   │   │   └── credential.rs   # API key, token and password fields
 │   │   │   │   ├── policy.rs           # Choose Allow, Redact or Block
 │   │   │   │   └── redact.rs           # Replace sensitive matches
 │   │   │   └── tests/
@@ -102,10 +110,10 @@ veilox/
 │       └── src-tauri/              # Tauri config and Rust commands
 ├── protocol/                       # [planned] Shared versioned message schemas
 ├── policies/                       # [planned] Default policy for configurable release
-├── fixtures/                       # [planned] Synthetic inputs for repeatable tests
+├── fixtures/                       # Synthetic inputs for repeatable tests
 │   ├── logs/
 │   ├── dotenv/
-│   └── browser/                    # Controlled composer and receiver
+│   └── browser/                    # [planned] Controlled composer and receiver
 ├── tests/                          # [planned] Cross-component tests
 │   └── e2e/                        # Verify what actually reaches the receiver
 ├── benchmarks/                     # [planned] Detection accuracy and latency runs

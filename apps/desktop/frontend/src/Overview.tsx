@@ -26,8 +26,8 @@ export function Overview({ status, runtimeLabel, openPlayground }: {
             Check a draft
           </h2>
           <p className="mt-3 max-w-[37ch] text-sm leading-relaxed text-muted">
-            Paste a log or configuration excerpt. The Rust harness checks it for common email
-            addresses and recognized private key headers.
+            Paste a log or configuration excerpt. The Rust harness checks supported fields for
+            API keys, tokens, and passwords, along with email addresses and private key headers.
           </p>
           <button type="button" className="button-primary mt-6" onClick={openPlayground}>
             Open playground <ArrowRight size={17} aria-hidden="true" />
