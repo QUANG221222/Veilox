@@ -1,0 +1,16 @@
+[package]
+name = "veilox-desktop"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+resolver = "3"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+veilox-core = { path = "../../crates/veilox-core" }

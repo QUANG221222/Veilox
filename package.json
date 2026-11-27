@@ -1,0 +1,15 @@
+{
+  "name": "veilox-workspace",
+  "private": true,
+  "packageManager": "pnpm@10.17.0",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "start": "node apps/desktop/tauri.mjs open",
+    "dev": "pnpm --filter veilox-desktop tauri dev",
+    "build": "pnpm --filter veilox-desktop tauri build",
+    "build:frontend": "pnpm --filter veilox-desktop build",
+    "typecheck": "pnpm --filter veilox-desktop typecheck"
+  }
+}

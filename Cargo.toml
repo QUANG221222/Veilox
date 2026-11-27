@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/veilox-core", "crates/veilox-cli"]
+members = ["apps/crates/veilox-core", "apps/crates/veilox-cli"]
 resolver = "3"
 
 [workspace.package]

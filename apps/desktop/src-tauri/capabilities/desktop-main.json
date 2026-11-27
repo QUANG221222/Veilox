@@ -1,0 +1,11 @@
+{
+  "identifier": "desktop-main",
+  "description": "Allow the main desktop window to read status and inspect local text.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-desktop-status",
+    "allow-inspect-text"
+  ]
+}
