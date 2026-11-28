@@ -1,0 +1,94 @@
+name: VEILOX checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            bundle: msi
+            artifact: windows-x64
+          - os: macos-15
+            bundle: app
+            artifact: macos-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Install pinned frontend dependencies
+        run: |
+          corepack enable
+          node --version
+          pnpm --version
+          pnpm install --frozen-lockfile
+      - name: Check the Rust workspace
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup override set stable
+          rustc --version --verbose
+          cargo fmt --all --check
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo test --locked --workspace
+          cargo run --locked -q -p veilox-core --example evaluate
+      - name: Check the desktop
+        run: |
+          pnpm build:frontend
+          cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Install Chrome for Testing and build the native host
+        run: |
+          pnpm exec playwright install chromium
+          cargo build --locked -p veilox-native-host
+      - name: Verify native host setup can be repeated and removed
+        run: |
+          pnpm chatgpt:setup
+          pnpm chatgpt:setup
+          node tools/chatgpt/setup.mjs assert-installed
+          pnpm chatgpt:remove
+          node tools/chatgpt/setup.mjs assert-absent
+      - name: Verify browser fixture on macOS
+        if: runner.os == 'macOS'
+        run: pnpm run test:stage-2
+      - name: Verify browser and desktop integration on Windows
+        if: runner.os == 'Windows'
+        run: |
+          pnpm run test:stage-1b
+          pnpm build --debug --no-bundle -- --locked
+          pnpm run test:stage-3
+      - name: Build the desktop package
+        run: pnpm build --bundles ${{ matrix.bundle }} -- --locked
+      - name: Preserve macOS application bundle permissions
+        if: runner.os == 'macOS'
+        run: |
+          bundle=apps/desktop/src-tauri/target/release/bundle/macos
+          test -x "$bundle/VEILOX.app/Contents/MacOS/veilox-desktop"
+          tar -czf veilox-macos-arm64.tar.gz -C "$bundle" VEILOX.app
+          check="$(mktemp -d)"
+          tar -xzf veilox-macos-arm64.tar.gz -C "$check"
+          test -x "$check/VEILOX.app/Contents/MacOS/veilox-desktop"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: veilox-${{ matrix.artifact }}
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
+            veilox-macos-arm64.tar.gz
+          if-no-files-found: error
