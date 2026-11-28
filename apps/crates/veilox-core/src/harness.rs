@@ -1,8 +1,8 @@
 use crate::{
     detectors::{self, Finding},
-    policy, redact,
+    policy::{Action, Policy},
+    redact,
 };
-use policy::Action;
 use std::fmt;
 
 pub const MAX_INPUT_BYTES: usize = 64 * 1024;
@@ -35,12 +35,17 @@ impl std::error::Error for InspectionError {}
 
 /// Inspects UTF-8 text using the initial built-in policy.
 pub fn inspect(text: &str) -> Result<Decision, InspectionError> {
+    inspect_with_policy(text, &Policy::default())
+}
+
+/// Inspects UTF-8 text using a validated policy.
+pub fn inspect_with_policy(text: &str, policy: &Policy) -> Result<Decision, InspectionError> {
     if text.len() > MAX_INPUT_BYTES {
         return Err(InspectionError::InputTooLarge);
     }
 
     let findings = detectors::detect(text);
-    let action = policy::decide(&findings);
+    let action = policy.decide(&findings);
 
     let sanitized_text = if action == Action::Redact {
         let sanitized = redact::redact_emails(text);

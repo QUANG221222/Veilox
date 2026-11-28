@@ -172,6 +172,8 @@ For the current inspection path, read [CLI main](apps/crates/veilox-cli/src/main
 
 ## Verify changes
 
+The [VEILOX stage delivery skill](.agent/skills/veilox-stages/SKILL.md) is the maintainer workflow for stage implementation, EGM Goldfish review and publication. Invoke it by its repository path. See the [Stage 3 record](docs/stage-3.md) for current progress.
+
 ```text
 cargo fmt --all --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
