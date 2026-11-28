@@ -9,3 +9,7 @@ publish.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 veilox-core = { path = "../crates/veilox-core" }
+veilox-store = { path = "../crates/veilox-store" }
+
+[dev-dependencies]
+tempfile = "3"

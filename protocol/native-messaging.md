@@ -34,4 +34,13 @@ The Stage 2 extension runs at document start in the top-level frame on `https://
 
 The one-shot host opens a new connection per request, so a later Send can recover from a previous host failure when Chrome can launch the host again. The service worker times each request out after 2.5 seconds. The Stage 2 fixture changes the match pattern to loopback and uses a separate host alias to avoid modifying a developer's installed pilot.
 
+## Stage 3 shared policy
+
+The current ChatGPT extension and host use protocol `3` on the same host name and extension origin. The version 2 description above records the original pilot. Upgrade both components together. Version mismatches keep an intercepted draft held.
+
+- A `hello` reply carries an opaque `policyRevision` token derived from the active database identity and policy revision. The extension keeps it in memory for the request. The token is neither a draft value nor a protocol version.
+- Each intercepted attempt performs a fresh `hello` and sends the token with the version 3 `inspect` request. The host checks the token before inspection and verifies the snapshot when it records decision metadata. If the active policy changed, the host returns `policy_changed` and the extension keeps the draft for a new Send.
+- Before releasing Allow, the extension confirms the active revision once more and the content script rechecks the draft on the same Send attempt. The content script limits the intercepted attempt to 2.5 seconds and checks the deadline again immediately before release. Updates that commit after the final revision check apply on the next attempt.
+- The original frame and input limits still apply. Successful decisions include the correlated ID, version, token and action. Errors include the correlated ID when available, version and a fixed code. The SQLite record describes a local decision. A browser edit or deadline can still stop submission after that decision.
+
 [Chrome Native Messaging documentation](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) · [Playwright extension testing](https://playwright.dev/docs/chrome-extensions)

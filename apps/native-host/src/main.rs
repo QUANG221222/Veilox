@@ -38,6 +38,14 @@ enum Outcome {
     Error { code: &'static str },
 }
 
+fn action_name(action: Action) -> &'static str {
+    match action {
+        Action::Allow => "allow",
+        Action::Block => "block",
+        Action::Redact => "redact",
+    }
+}
+
 fn read_frame(reader: &mut impl Read) -> io::Result<Vec<u8>> {
     let mut prefix = [0; 4];
     reader.read_exact(&mut prefix)?;
@@ -68,11 +76,7 @@ fn inspect_text(text: &str, delay: Duration) -> Outcome {
     }
     match inspect(text) {
         Ok(decision) => Outcome::Ok {
-            action: match decision.action {
-                Action::Allow => "allow",
-                Action::Block => "block",
-                Action::Redact => "redact",
-            },
+            action: action_name(decision.action),
         },
         Err(InspectionError::InputTooLarge) => Outcome::Error {
             code: "input_too_large",

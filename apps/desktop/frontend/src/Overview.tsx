@@ -58,7 +58,16 @@ export function Overview({ status, runtimeLabel, openPlayground }: {
         <article className="detail-card">
           <Chrome size={20} className="text-warning" aria-hidden="true" />
           <h2>Chrome protection</h2>
-          <p>Planned</p>
+          <details className="mt-2 text-sm text-muted">
+            <summary className="cursor-pointer text-accent">Set up Chrome protection</summary>
+            <ol className="mt-3 list-decimal space-y-2 pl-4">
+              <li>Run <code>pnpm chatgpt:setup</code> from the VEILOX repository.</li>
+              <li>At <code>chrome://extensions</code>, use Developer mode and Load unpacked to select
+                <code className="ml-1 break-all">apps/extension/stage-2</code>.</li>
+              <li>Reload ChatGPT and look for the VEILOX badge to confirm the scanner connection.
+                Try a synthetic draft with Send and Enter to verify the composer.</li>
+            </ol>
+          </details>
         </article>
         <article className="detail-card">
           <Braces size={20} className="text-accent" aria-hidden="true" />

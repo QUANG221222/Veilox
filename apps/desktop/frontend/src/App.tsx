@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { FlaskConical, LayoutGrid, Monitor, ShieldCheck } from 'lucide-react';
+import { FlaskConical, LayoutGrid, Monitor, Settings2, ShieldCheck } from 'lucide-react';
 import appIcon from './assets/veilox.png';
 import { getDesktopStatus, isDesktop } from './desktop-api';
 import type { DesktopStatus } from './desktop-api';
 import { Overview } from './Overview';
 import { Playground } from './Playground';
+import { Management } from './Management';
 
 const navigation = [
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
   { id: 'playground', label: 'Playground', icon: FlaskConical },
+  { id: 'management', label: 'Management', icon: Settings2 },
 ] as const;
 
 type View = (typeof navigation)[number]['id'];
@@ -17,6 +19,7 @@ export function App() {
   const [view, setView] = useState<View>('overview');
   const [status, setStatus] = useState<DesktopStatus | null>(null);
   const [statusError, setStatusError] = useState(false);
+  const [managementMutationPending, setManagementMutationPending] = useState(false);
 
   useEffect(() => {
     if (!isDesktop) return;
@@ -33,7 +36,7 @@ export function App() {
     statusError ? 'Core unavailable' : 'Connecting to Core';
 
   function selectView(next: View) {
-    if (next !== view) {
+    if (!managementMutationPending && next !== view) {
       setView(next);
       requestAnimationFrame(() => document.getElementById(`${next}-title`)?.focus());
     }
@@ -56,6 +59,7 @@ export function App() {
               type="button"
               className="nav-button"
               aria-current={view === id ? 'page' : undefined}
+              disabled={managementMutationPending && view !== id}
               onClick={() => selectView(id)}
             >
               <Icon size={17} aria-hidden="true" />
@@ -89,6 +93,11 @@ export function App() {
           <section hidden={view !== 'playground'} aria-labelledby="playground-title">
             <Playground status={status} runtimeLabel={runtimeLabel} />
           </section>
+          {view === 'management' && (
+            <section aria-labelledby="management-title">
+              <Management setMutationPending={setManagementMutationPending} />
+            </section>
+          )}
         </main>
       </div>
     </div>

@@ -14,3 +14,4 @@ tauri-build = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
 veilox-core = { path = "../../crates/veilox-core" }
+veilox-store = { path = "../../crates/veilox-store" }

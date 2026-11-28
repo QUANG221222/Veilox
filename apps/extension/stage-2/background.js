@@ -1,10 +1,40 @@
 import { hostName } from './host-name.mjs';
 
-const VERSION = 2;
-const POLICY = 'stage1a-v1';
+const VERSION = 3;
 const MAX_INPUT_BYTES = 64 * 1024;
 const ACTIONS = new Set(['allow', 'block', 'redact']);
 const supportedUrls = chrome.runtime.getManifest().content_scripts[0].matches;
+
+async function exchange(kind, fields = {}) {
+  const id = crypto.randomUUID();
+  const response = await chrome.runtime.sendNativeMessage(hostName, { version: VERSION, kind, id, ...fields });
+  if (response?.version !== VERSION || response.id !== id) throw new Error('Incompatible local response');
+  return response;
+}
+
+async function activeRevision() {
+  const response = await exchange('hello');
+  if (response.status !== 'ready' || typeof response.policyRevision !== 'string' ||
+      !/^[0-9a-f]{32}-[1-9]\d{0,9}$/.test(response.policyRevision)) {
+    throw new Error('Local policy unavailable');
+  }
+  return response.policyRevision;
+}
+
+async function decision(message, expired) {
+  const policyRevision = await activeRevision();
+  if (message.kind === 'hello') return 'ready';
+  if (expired()) return 'unavailable';
+  const response = await exchange('inspect', { policyRevision, text: message.text });
+  if (response.status === 'error' && response.code === 'policy_changed') return 'policy-changed';
+  if (response.status !== 'ok' || !ACTIONS.has(response.action) || response.policyRevision !== policyRevision) {
+    return 'unavailable';
+  }
+  if (response.action === 'allow' && !expired() && await activeRevision() !== policyRevision) {
+    return 'policy-changed';
+  }
+  return response.action;
+}
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id || sender.frameId !== 0 ||
@@ -17,31 +47,23 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       })) return false;
 
   if (message?.kind !== 'hello' && message?.kind !== 'inspect') return false;
-  const id = crypto.randomUUID();
-  const request = { version: VERSION, kind: message.kind, id };
   if (message.kind === 'inspect') {
     if (typeof message.text !== 'string') return false;
     if (new TextEncoder().encode(message.text).length > MAX_INPUT_BYTES) {
       reply('too-large');
       return false;
     }
-    request.policyRevision = POLICY;
-    request.text = message.text;
   }
 
-  const timeout = setTimeout(() => reply('unavailable'), 2500);
-  chrome.runtime.sendNativeMessage(hostName, request, (response) => {
+  let expired = false;
+  const deadline = performance.now() + 2500;
+  const timeout = setTimeout(() => {
+    expired = true;
+    reply('unavailable');
+  }, 2500);
+  void decision(message, () => expired || performance.now() >= deadline).catch(() => 'unavailable').then((result) => {
     clearTimeout(timeout);
-    if (chrome.runtime.lastError || response?.version !== VERSION ||
-        response.id !== id || response.policyRevision !== POLICY) {
-      reply('unavailable');
-    } else if (request.kind === 'hello' && response.status === 'ready') {
-      reply('ready');
-    } else if (request.kind === 'inspect' && response.status === 'ok' && ACTIONS.has(response.action)) {
-      reply(response.action);
-    } else {
-      reply('unavailable');
-    }
+    if (!expired) reply(performance.now() < deadline ? result : 'unavailable');
   });
   return true;
 });

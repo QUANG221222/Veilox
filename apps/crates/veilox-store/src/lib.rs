@@ -1,7 +1,12 @@
 //! SQLite settings and decision metadata shared by VEILOX applications.
 
 use rusqlite::{Connection, TransactionBehavior, params};
-use std::{fmt, fs, path::Path, time::Duration};
+use std::{
+    fmt::{self, Write},
+    fs,
+    path::Path,
+    time::Duration,
+};
 use veilox_core::{Action, EmailAction, Policy};
 
 const SCHEMA_VERSION: i32 = 1;
@@ -52,6 +57,16 @@ impl PolicySnapshot {
     pub const fn policy(&self) -> &Policy {
         &self.policy
     }
+
+    /// Opaque handshake value scoped to this database and policy revision.
+    pub fn revision_token(&self) -> String {
+        let mut token = String::with_capacity(43);
+        for byte in self.database_id {
+            let _ = write!(token, "{byte:02x}");
+        }
+        let _ = write!(token, "-{}", self.revision);
+        token
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +88,10 @@ pub struct Store(Connection);
 
 impl Store {
     pub fn open_local() -> Result<Self, StoreError> {
+        #[cfg(debug_assertions)]
+        if let Some(path) = std::env::var_os("VEILOX_FIXTURE_DATABASE") {
+            return Self::open(Path::new(&path));
+        }
         let directory = dirs::data_local_dir()
             .ok_or(StoreError::Unavailable)?
             .join("VEILOX");

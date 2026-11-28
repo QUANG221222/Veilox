@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { access, cp, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { access, cp, mkdtemp, readFile, realpath, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { startReceiver } from '../../fixtures/browser/receiver.mjs';
+import { startDesktop } from './desktop-runtime.mjs';
 import {
   executable, extensionDir, extensionId, setHostRegistration, writeHostManifest,
 } from '../../tools/chatgpt/native-host.mjs';
@@ -26,11 +28,18 @@ const hostBrowsers = ['Chrome', 'ChromeForTesting'];
 const temp = await realpath(tmpdir());
 const runDir = await mkdtemp(join(temp, 'veilox-stage2-'));
 const hostManifest = join(runDir, 'host.json');
+const database = join(runDir, 'test.sqlite3');
+const marker = join(runDir, 'inspection-started');
+const afterMarker = join(runDir, 'decision-recorded');
+const holdFile = afterMarker + '.hold';
+const management = process.argv.includes('--management');
 const registered = [];
 let receiver;
 let control;
 let context;
+let desktop;
 let checks = 0;
+const browserDiagnostics = [];
 
 function removeHost() {
   while (registered.length) {
@@ -61,6 +70,188 @@ async function checkRequests(page, expected, trigger, label) {
   assert.deepEqual(receiver.received.map((entry) => entry.text), expected, label);
   checks++;
   console.log(label + ' — ' + expected.length + ' request(s)');
+}
+
+async function runManagementChecks(page, worker) {
+  await worker.evaluate(() => {
+    const sendNative = chrome.runtime.sendNativeMessage.bind(chrome.runtime);
+    globalThis.veiloxFixtureReplies = [];
+    chrome.runtime.sendNativeMessage = async (host, request) => {
+      const reply = await sendNative(host, request);
+      globalThis.veiloxFixtureReplies.push({
+        kind: request.kind,
+        status: reply.status,
+        action: reply.action,
+        at: performance.now(),
+      });
+      return reply;
+    };
+  });
+  desktop = await startDesktop(runDir, database);
+  const app = desktop.page;
+  await app.getByText('Set up Chrome protection', { exact: true }).click();
+  await app.getByText('pnpm chatgpt:setup', { exact: true }).waitFor();
+  await app.getByRole('button', { name: 'Open playground', exact: true }).click();
+  const text = 'Review this for storage-only-fixture@example.com.';
+  const desktopCredential = 'TOKEN=fixture-stage3-desktop-only-token';
+  await app.getByLabel('Draft text').fill(text);
+  await app.getByRole('button', { name: 'Inspect draft' }).click();
+  await app.getByText('Review the verified replacement below.').waitFor();
+  await app.getByLabel('Draft text').fill(desktopCredential);
+  await app.getByRole('button', { name: 'Inspect draft' }).click();
+  await app.getByText('Edit the original text before sharing it.').waitFor();
+  await app.getByRole('button', { name: 'Management' }).click();
+  const emailAction = app.getByLabel('Email addresses');
+  const save = app.getByRole('button', { name: 'Save policy' });
+  await app.getByRole('cell', { name: 'Desktop' }).first().waitFor();
+
+  async function forget(path) {
+    await unlink(path).catch((error) => { if (error.code !== 'ENOENT') throw error; });
+  }
+
+  const privateMarkers = [
+    text, 'storage-only-fixture@example.com', '[REDACTED_EMAIL]', clean,
+    'fixture-key-stage2-123', 'fixture-token-stage2-123', 'fixture-password-stage2-123',
+    'fixture-stage3-desktop-only-token',
+  ];
+  const installedExtensionId = await extensionId();
+  const launchNative = (body, frameLength = body.length) => {
+    const frame = Buffer.alloc(4);
+    frame.writeUInt32LE(frameLength);
+    const child = spawnSync(executable, ['chrome-extension://' + installedExtensionId + '/'], {
+      env: { ...process.env, VEILOX_FIXTURE_DATABASE: database },
+      input: Buffer.concat([frame, body]),
+      windowsHide: true,
+      timeout: 5000,
+    });
+    if (child.error) throw child.error;
+    for (const secret of privateMarkers) {
+      assert.equal(child.stdout.includes(secret), false, 'native replies omit private data');
+      assert.equal(child.stderr.includes(secret), false, 'native diagnostics omit private data');
+    }
+    return child;
+  };
+  const native = (request) => {
+    const child = launchNative(Buffer.from(JSON.stringify(request)));
+    assert.equal(child.status, 0, 'test host exits cleanly');
+    assert.equal(child.stdout.readUInt32LE(), child.stdout.length - 4);
+    return JSON.parse(child.stdout.subarray(4));
+  };
+  const malformed = launchNative(Buffer.from(text), Buffer.byteLength(text) + 10);
+  assert.equal(malformed.status, 1);
+  assert.equal(malformed.stdout.length, 0);
+  assert.equal(malformed.stderr.toString().trim(), 'VEILOX native host could not complete a frame.');
+  const ready = native({ version: 3, kind: 'hello', id: 'privacy-hello' });
+  assert.equal(ready.status, 'ready');
+  const result = native({
+    version: 3, kind: 'inspect', id: 'privacy-inspect', policyRevision: ready.policyRevision, text,
+  });
+  assert.equal(result.action, 'redact');
+
+  for (const [name, submit] of twoSteps) {
+    for (const [checkpoint, label] of [[marker, 'during inspection'], [afterMarker, 'after native decision']]) {
+      const before = await emailAction.inputValue();
+      await emailAction.selectOption(before === 'block' ? 'redact' : 'block');
+      const draft = await openDraft(page, clean, 'ready');
+      await forget(checkpoint);
+      const arm = checkpoint + '.hold';
+      const resume = checkpoint + '.resume';
+      await forget(resume);
+      await writeFile(arm, 'policy');
+      await checkRequests(page, [], async () => {
+        await submit(page);
+        await waitForMarker(checkpoint);
+        await save.click();
+        await app.getByText('Policy saved.', { exact: true }).waitFor();
+        await writeFile(resume, '');
+        await state(page, 'policy-changed');
+        assert.equal(await draft.innerText(), clean);
+      }, name + ' / desktop policy changed ' + label);
+      await forget(arm);
+      await forget(resume);
+    }
+    await checkRequests(page, [clean], async () => {
+      await submit(page);
+      await state(page, 'released');
+    }, name + ' / retry under current desktop policy');
+  }
+
+  await emailAction.selectOption('block');
+  await save.click();
+  await app.getByText('Policy saved.', { exact: true }).waitFor();
+  const currentRevision = await app.getByText(/^Revision \d+$/).textContent();
+  for (const [name, submit] of twoSteps) {
+    const draft = await openDraft(page, text, 'ready');
+    await checkRequests(page, [], async () => {
+      await submit(page);
+      await state(page, 'block');
+      assert.match(await page.locator(badge).textContent(), /email/);
+      assert.equal(await draft.innerText(), text);
+    }, name + ' / saved email policy blocks');
+
+    await openDraft(page, clean, 'ready');
+    await forget(afterMarker);
+    await writeFile(holdFile, 'timeout');
+    await checkRequests(page, [], async () => {
+      await submit(page);
+      await waitForMarker(afterMarker);
+      await state(page, 'unavailable');
+      await pause(1500);
+      await state(page, 'unavailable');
+    }, name + ' / delayed Allow expires');
+    await forget(holdFile);
+
+    await openDraft(page, clean, 'ready');
+    await forget(marker);
+    await worker.evaluate(() => { globalThis.veiloxFixtureReplies.length = 0; });
+    await checkRequests(page, [], async () => {
+      await submit(page);
+      await waitForMarker(marker);
+      // Keep the fixture renderer busy after interception while the native reply arrives.
+      await page.evaluate(() => {
+        const until = performance.now() + 2700;
+        while (performance.now() < until) { /* preserve the delayed renderer */ }
+      });
+      await state(page, 'unavailable');
+      const replies = await worker.evaluate(() => globalThis.veiloxFixtureReplies);
+      assert.deepEqual(replies.map(({ kind, status, action }) => [kind, status, action]), [
+        ['hello', 'ready', undefined],
+        ['inspect', 'ok', 'allow'],
+        ['hello', 'ready', undefined],
+      ]);
+      assert.ok(replies[2].at - replies[0].at < 2200, 'worker received Allow within its budget');
+    }, name + ' / renderer cannot release a late result');
+  }
+
+  async function waitForMarker(checkpoint) {
+    const until = Date.now() + 3500;
+    while (!(await access(checkpoint).then(() => true, () => false))) {
+      if (Date.now() >= until) throw new Error('Native fixture checkpoint did not arrive.');
+      await pause(10);
+    }
+  }
+
+  await app.getByRole('button', { name: 'Refresh' }).click();
+  await app.getByRole('cell', { name: 'Chrome' }).first().waitFor();
+  const disk = await readFile(database);
+  for (const privateMarker of privateMarkers) {
+    assert.equal(disk.includes(privateMarker), false, 'decision storage omits draft and replacement data');
+    assert.equal(browserDiagnostics.some((line) => line.includes(privateMarker)), false, 'browser diagnostics omit private data');
+    assert.equal(desktop.diagnostics().some((stream) => stream.includes(privateMarker)), false, 'desktop diagnostics omit private data');
+  }
+  await app.getByRole('button', { name: 'Clear history' }).click();
+  await app.getByRole('button', { name: 'Keep history' }).click();
+  await app.getByRole('cell', { name: 'Desktop' }).first().waitFor();
+  await app.getByRole('button', { name: 'Clear history' }).click();
+  await app.getByRole('button', { name: 'Delete records' }).click();
+  await app.getByText('No local decisions recorded.').waitFor();
+  await desktop.close();
+  desktop = await startDesktop(runDir, database);
+  await desktop.page.getByRole('button', { name: 'Management' }).click();
+  await desktop.page.getByText('No local decisions recorded.').waitFor();
+  await desktop.page.getByText(currentRevision, { exact: true }).waitFor();
+  assert.equal(await desktop.page.getByLabel('Email addresses').inputValue(), 'block');
+  console.log('Desktop IPC / local metadata, purge and policy revision persist across restart.');
 }
 
 try {
@@ -95,8 +286,17 @@ try {
   context = await chromium.launchPersistentContext(join(runDir, 'profile'), {
     channel: 'chromium',
     args: ['--disable-extensions-except=' + copiedExtension, '--load-extension=' + copiedExtension],
-    env: { ...process.env, VEILOX_STAGE2_DELAY_MS: '600' },
+    env: {
+      ...process.env,
+      VEILOX_STAGE2_DELAY_MS: management ? '900' : '600',
+      VEILOX_FIXTURE_DATABASE: database,
+      ...(management ? {
+        VEILOX_FIXTURE_INSPECTION_MARKER: marker,
+        VEILOX_FIXTURE_DECISION_MARKER: afterMarker,
+      } : {}),
+    },
   });
+  if (management) context.on('console', (message) => browserDiagnostics.push(message.text()));
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 5000 });
   assert.equal(new URL(worker.url()).hostname, await extensionId());
   const page = await context.newPage();
@@ -118,6 +318,14 @@ try {
         await draft.fill('Draft replaced');
         await draft.fill(clean);
       },
+    },
+    {
+      label: 'route changes then returns', text: clean, result: 'stale',
+      whileChecking: (draft) => draft.evaluate(() => {
+        const original = location.href;
+        history.pushState(null, '', '?different-chat');
+        history.replaceState(null, '', original);
+      }),
     },
     {
       label: 'repeat and retained draft', text: clean, result: 'released', expected: [clean],
@@ -173,6 +381,8 @@ try {
     await state(page, 'form-changed');
   }, 'Enter / unknown Send control');
 
+  if (management) await runManagementChecks(page, worker);
+
   removeHost();
   for (const [name, submit] of twoSteps) {
     await openDraft(page, clean, 'offline');
@@ -181,10 +391,10 @@ try {
       await state(page, 'unavailable');
     }, name + ' / native host removed');
   }
-  console.log(checks + ' Stage 2 receiver checks passed.');
+  console.log(checks + ' browser receiver checks passed.');
 } finally {
   try {
-    await Promise.all([control?.close(), context?.close()]);
+    await Promise.all([control?.close(), context?.close(), desktop?.close()]);
   } finally {
     try {
       removeHost();

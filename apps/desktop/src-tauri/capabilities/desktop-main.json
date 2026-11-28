@@ -1,11 +1,14 @@
 {
   "identifier": "desktop-main",
-  "description": "Allow the main desktop window to read status and inspect local text.",
+  "description": "Allow the main window to inspect text and manage local settings and history.",
   "windows": [
     "main"
   ],
   "permissions": [
     "allow-desktop-status",
-    "allow-inspect-text"
+    "allow-inspect-text",
+    "allow-load-management",
+    "allow-save-policy",
+    "allow-purge-history"
   ]
 }

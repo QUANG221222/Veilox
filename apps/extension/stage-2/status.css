@@ -16,7 +16,7 @@
 
 #veilox-stage2-status:is([data-state="block"], [data-state="redact"], [data-state="stale"],
   [data-state="unavailable"], [data-state="offline"], [data-state="unsupported"],
-  [data-state="form-changed"], [data-state="too-large"]) {
+  [data-state="form-changed"], [data-state="too-large"], [data-state="policy-changed"]) {
   border-color: #906d3a;
   background: #332616;
   color: #ffebcd;

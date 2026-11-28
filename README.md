@@ -63,6 +63,8 @@ Use `pnpm start` from the root to open an existing desktop build. Use `pnpm buil
 
 Use `pnpm build` for a release build, or `pnpm build --debug --no-bundle -- --locked` for a Windows debug executable. The executable is generated at `apps/desktop/src-tauri/target/debug/veilox-desktop.exe`.
 
+Open **Management** to choose the policy for matched email addresses and review local decision history. Policy changes apply to Playground and the Chrome extension after the Stage 3 host and extension have been updated. History stores only decision metadata and can be cleared from Management. See the [Stage 3 record](docs/stage-3.md).
+
 ## Stage 1B Chrome fixture on Windows
 
 Run from the repository root with Node.js, pnpm and Cargo available:
@@ -84,7 +86,9 @@ For both the Send button and Enter, Allow reaches the receiver exactly once with
 
 1. With Chrome, Node.js, pnpm and Rust installed, open Git Bash at the repository root and run `pnpm chatgpt:setup`. It builds and registers the Rust scanner for your Windows user and prints the extension folder.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and select `apps/extension/stage-2`. If the extension is already loaded, click its **Reload** icon. [Chrome extension loading guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
-3. Refresh [ChatGPT](https://chatgpt.com/) and look for **VEILOX · Sẵn sàng kiểm tra khi gửi**. The React desktop app can stay closed.
+3. Refresh [ChatGPT](https://chatgpt.com/) and look for **VEILOX · Sẵn sàng kiểm tra khi gửi**. This confirms the scanner connection on a recognized form. The synthetic checks below verify the Send controls. The React desktop app can stay closed.
+
+Upgrade an existing pilot by running step 1, reloading the extension in step 2 and refreshing ChatGPT in step 3. Current builds use Native Messaging protocol 3. A mismatched host and extension hold the draft.
 
 ### Test Send and Enter
 
@@ -99,7 +103,7 @@ API_KEY=fixture-key-stage2-123
 
 | Test | Click Send | Press Enter |
 | --- | --- | --- |
-| Keep the synthetic key | The draft stays in the composer and VEILOX reports **Đã giữ bản nháp** with the credential warning. | Try again with the same draft. Expect the same warning and no chat message. |
+| Keep the synthetic key | The draft stays in the composer and VEILOX reports **Đã giữ bản nháp** with a sensitive-data warning. | Try again with the same draft. Expect the same warning and no chat message. |
 | Replace the key line with `API_KEY=YOUR_API_KEY` | One message appears in the chat. | Paste a fresh copy with the placeholder and press Enter. One additional message appears. |
 
 If VEILOX says **Bộ quét cục bộ chưa kết nối**, run `pnpm chatgpt:setup` again, reload the extension, then refresh ChatGPT. Wait for the ready message before checking the credential rule.
@@ -109,6 +113,8 @@ The pilot covers the recognized main text composer, the Send button and unmodifi
 To uninstall, remove **VEILOX for ChatGPT** from Chrome extensions, then run `pnpm chatgpt:remove` from the repo root.
 
 Run the isolated fixture with `pnpm exec playwright install chromium`, `cargo build --locked -p veilox-native-host`, and `pnpm run test:stage-2` after installing repo dependencies. See the [Chrome test results](docs/browser-compatibility.md#stage-2-chatgpt-adapter) and [native protocol](protocol/native-messaging.md#stage-2-chatgpt-pilot).
+
+For Stage 3 integration on Windows, also build the debug desktop with `pnpm build --debug --no-bundle -- --locked` and run `pnpm run test:stage-3`. The runner uses temporary Chrome and WebView2 profiles and a temporary database.
 
 ## Repository layout
 

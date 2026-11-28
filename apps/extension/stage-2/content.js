@@ -6,9 +6,10 @@
     connecting: 'Đang kết nối bộ quét cục bộ…',
     ready: 'Sẵn sàng kiểm tra khi gửi',
     checking: 'Đang kiểm tra bản nháp…',
-    block: 'Đã giữ bản nháp. Hãy xóa khóa, token hoặc mật khẩu rồi thử lại.',
+    block: 'Đã giữ bản nháp. Hãy xóa dữ liệu nhạy cảm như email, khóa, token hoặc mật khẩu rồi thử lại.',
     redact: 'Đã giữ bản nháp. Hãy xóa dữ liệu nhạy cảm rồi thử lại.',
     stale: 'Bản nháp đã thay đổi. Hãy kiểm tra lại rồi bấm gửi.',
+    'policy-changed': 'Đã giữ bản nháp. Chính sách vừa thay đổi. Hãy bấm gửi lại để kiểm tra.',
     released: 'Đã kiểm tra và cho phép gửi',
     unavailable: 'Đã giữ bản nháp. Bộ quét cục bộ chưa kết nối.',
     offline: 'Bộ quét cục bộ chưa kết nối',
@@ -24,6 +25,10 @@
   let replay;
   let revision = 0;
   let composing = false;
+
+  window.navigation?.addEventListener('navigate', (event) => {
+    if (pending && event.destination.url !== pending.href) pending.changed = true;
+  });
 
   function editor() {
     const matches = Array.from(document.querySelectorAll(EDITOR)).filter((element) =>
@@ -74,6 +79,20 @@
     }
   }
 
+  async function askBeforeDeadline(message, deadline) {
+    let timeout;
+    try {
+      return await Promise.race([
+        ask(message),
+        new Promise((resolve) => {
+          timeout = setTimeout(() => resolve('unavailable'), Math.max(0, deadline - performance.now()));
+        }),
+      ]);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   function sameDraft(attempt, current) {
     return attempt.element === current.element && attempt.form === current.form &&
       attempt.button === current.button && attempt.href === location.href &&
@@ -86,6 +105,7 @@
   }
 
   async function inspect(event, current) {
+    const deadline = performance.now() + 2500;
     hold(event);
     if (pending) return;
     const { element, button } = current;
@@ -110,7 +130,7 @@
     changes.observe(document, { subtree: true, childList: true, characterData: true });
     pending = attempt;
     show('checking');
-    const result = await ask({ kind: 'inspect', text });
+    const result = await askBeforeDeadline({ kind: 'inspect', text }, deadline);
     // Deliver any queued mutation records before the final comparison.
     await Promise.resolve();
     changes.disconnect();
@@ -122,16 +142,20 @@
       return;
     }
     if (result !== 'allow') {
-      show(['block', 'redact', 'too-large'].includes(result) ? result : 'unavailable');
+      show(['block', 'redact', 'too-large', 'policy-changed'].includes(result) ? result : 'unavailable');
       return;
     }
     if (button.disabled || button.getAttribute('aria-disabled') === 'true') {
       show('form-changed');
       return;
     }
+    show('released');
+    if (performance.now() >= deadline) {
+      show('unavailable');
+      return;
+    }
     released = attempt;
     replay = { button, form: current.form, clicked: false, submitted: false };
-    show('released');
     try {
       button.click();
     } finally {
