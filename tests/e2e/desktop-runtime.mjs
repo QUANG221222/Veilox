@@ -26,8 +26,8 @@ export async function startDesktop(runDir, database) {
     env: {
       ...process.env,
       VEILOX_FIXTURE_DATABASE: database,
-      WEBVIEW2_USER_DATA_FOLDER: profile,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-address=127.0.0.1 --remote-debugging-port=' + port,
+      VEILOX_FIXTURE_WEBVIEW_PROFILE: profile,
+      VEILOX_FIXTURE_WEBVIEW_PORT: String(port),
     },
   });
   const diagnostics = [[], [], []];
@@ -48,13 +48,18 @@ export async function startDesktop(runDir, database) {
   }
 
   try {
-    for (let remaining = 100; remaining > 0; remaining--) {
+    const readyBy = Date.now() + 40000;
+    let answered = false;
+    while (true) {
       if (failed) throw failed;
       if (child.exitCode !== null) throw new Error('VEILOX desktop exited before opening a WebView.');
       const result = await fetch(endpoint + '/json/list', { signal: AbortSignal.timeout(250) }).catch(() => null);
       const targets = result?.ok ? await result.json() : [];
+      answered ||= Boolean(result?.ok);
       if (targets.some(({ url }) => /^https?:\/\/tauri\.localhost(?:\/|$)/.test(url))) break;
-      if (remaining === 1) throw new Error('Timed out waiting for the isolated VEILOX WebView.');
+      if (Date.now() >= readyBy) {
+        throw new Error('Timed out waiting for the isolated VEILOX WebView. CDP HTTP ready: ' + answered);
+      }
       await pause(100);
     }
     browser = await chromium.connectOverCDP(endpoint);

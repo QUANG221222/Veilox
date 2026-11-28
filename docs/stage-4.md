@@ -37,9 +37,11 @@ There were zero held or failed attempts in this run. End-to-end timing includes 
 | Windows guest ChatGPT Web | Send and Enter passed the protocol 3 UI smoke test. Signed-in layouts are unverified. |
 | Windows Chrome and desktop | Native Messaging setup and the WebView2 integration passed using synthetic data. |
 | Windows installer | The x64 MSI built locally and its product name, version, per-machine scope and executable payload were checked through Windows Installer. Installed-package launch and removal remain unverified. |
-| macOS Chrome and desktop | Native host registration targets the user Library. The CI workflow is configured to exercise a separate loopback Chrome profile and build the application archive. Stock Chrome, live ChatGPT, WKWebView runtime, and installed-package launch and removal are unverified. |
+| macOS Chrome and desktop | The first hosted run verified registration and removal, the isolated Chrome fixture, the arm64 application build, and executable permissions after archive extraction. Stock Chrome, live ChatGPT and full desktop IPC on macOS remain unverified. |
 | Signed distribution | Windows signing and macOS notarization remain outside the source-check artifacts. |
 
 Follow the [installation, rollback and removal guide](installation.md). Repeat the synthetic Send checks after changing the browser, extension or host version.
 
 Goldfish review corrected latency endpoints and failure reporting, moved fixture manifests into the active macOS profile, and led to permission-preserving archive and rollback checks.
+
+The first hosted run at `7c897e4` passed on macOS. Its Windows job passed the Rust, desktop unit, setup and Stage 1B checks, then timed out waiting for the WebView2 test endpoint. Chromium WebView2 ignores browser-argument environment overrides for elevated processes. The debug Windows fixture now passes its loopback port and isolated profile through Tauri's window configuration. The workflow also checks the runtime prerequisite and adds process startup and removal smoke checks for the bundles. These smoke checks do not assert rendering of individual views. [First GitHub Actions run](https://github.com/QUANG221222/Veilox/actions/runs/46102723605) · [WebView2 behavior](https://github.com/MicrosoftEdge/WebView2Feedback/issues/5645)

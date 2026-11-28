@@ -68,6 +68,31 @@ jobs:
       - name: Verify browser fixture on macOS
         if: runner.os == 'macOS'
         run: pnpm run test:stage-2
+      - name: Ensure Windows has the WebView2 Runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          function Get-WebView2Version {
+            $client = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+            $keys = @(
+              "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$client",
+              "HKCU:\Software\Microsoft\EdgeUpdate\Clients\$client"
+            )
+            foreach ($key in $keys) {
+              $version = Get-ItemPropertyValue -LiteralPath $key -Name pv -ErrorAction SilentlyContinue
+              if ($version -and $version -ne '0.0.0.0') { return $version }
+            }
+          }
+          $version = Get-WebView2Version
+          if (-not $version) {
+            $installer = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+            Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $installer
+            $setup = Start-Process -FilePath $installer -ArgumentList '/silent', '/install' -WindowStyle Hidden -Wait -PassThru
+            if ($setup.ExitCode -ne 0) { throw "WebView2 install exited with $($setup.ExitCode)" }
+            $version = Get-WebView2Version
+          }
+          if (-not $version) { throw 'Microsoft WebView2 Runtime is missing.' }
+          Write-Output "WebView2 Runtime $version"
       - name: Verify browser and desktop integration on Windows
         if: runner.os == 'Windows'
         run: |
@@ -76,6 +101,36 @@ jobs:
           pnpm run test:stage-3
       - name: Build the desktop package
         run: pnpm build --bundles ${{ matrix.bundle }} -- --locked
+      - name: Verify Windows MSI install, launch and removal
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $packages = @(Get-ChildItem 'apps/desktop/src-tauri/target/release/bundle/msi/*.msi' -File)
+          if ($packages.Count -ne 1) { throw 'Expected one VEILOX MSI.' }
+          $msi = $packages[0].FullName
+          $installDir = Join-Path $env:RUNNER_TEMP 'veilox-msi-smoke'
+          $binary = Join-Path $installDir 'veilox-desktop.exe'
+          $install = Start-Process -FilePath msiexec.exe -ArgumentList @('/i', ('"' + $msi + '"'), '/qn', '/norestart', ('INSTALLDIR="' + $installDir + '"')) -WindowStyle Hidden -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "VEILOX MSI install exited with $($install.ExitCode)" }
+          try {
+            if (-not (Test-Path -LiteralPath $binary -PathType Leaf)) { throw 'Installed desktop executable is missing.' }
+            $desktop = Start-Process -FilePath $binary -WindowStyle Hidden -PassThru
+            $deadline = [DateTime]::UtcNow.AddSeconds(20)
+            do {
+              if ($desktop.HasExited) { throw 'Installed desktop exited before opening.' }
+              $desktop.Refresh()
+              if ($desktop.MainWindowHandle -ne [IntPtr]::Zero) { break }
+              Start-Sleep -Milliseconds 100
+            } while ([DateTime]::UtcNow -lt $deadline)
+            if ($desktop.MainWindowHandle -eq [IntPtr]::Zero) { throw 'Installed desktop did not create a window.' }
+          } finally {
+            try {
+              if ($desktop -and -not $desktop.HasExited) { $desktop.Kill(); $desktop.WaitForExit() }
+            } finally {
+              $remove = Start-Process -FilePath msiexec.exe -ArgumentList @('/x', ('"' + $msi + '"'), '/qn', '/norestart') -WindowStyle Hidden -Wait -PassThru
+              if ($remove.ExitCode -ne 0 -or (Test-Path -LiteralPath $binary)) { throw 'VEILOX MSI uninstall did not complete.' }
+            }
+          }
       - name: Preserve macOS application bundle permissions
         if: runner.os == 'macOS'
         run: |
@@ -85,6 +140,19 @@ jobs:
           check="$(mktemp -d)"
           tar -xzf veilox-macos-arm64.tar.gz -C "$check"
           test -x "$check/VEILOX.app/Contents/MacOS/veilox-desktop"
+          "$check/VEILOX.app/Contents/MacOS/veilox-desktop" >"$check/launch.log" 2>&1 &
+          desktop_pid=$!
+          trap 'kill "$desktop_pid" 2>/dev/null || true' EXIT
+          sleep 4
+          if ! kill -0 "$desktop_pid"; then
+            cat "$check/launch.log"
+            exit 1
+          fi
+          kill "$desktop_pid"
+          wait "$desktop_pid" || true
+          trap - EXIT
+          rm -r -- "$check/VEILOX.app"
+          test ! -e "$check/VEILOX.app"
       - uses: actions/upload-artifact@v4
         with:
           name: veilox-${{ matrix.artifact }}
