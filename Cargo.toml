@@ -1,5 +1,10 @@
 [workspace]
-members = ["apps/crates/veilox-core", "apps/crates/veilox-cli", "apps/native-host"]
+members = [
+    "apps/crates/veilox-core",
+    "apps/crates/veilox-cli",
+    "apps/crates/veilox-store",
+    "apps/native-host",
+]
 resolver = "3"
 
 [workspace.package]

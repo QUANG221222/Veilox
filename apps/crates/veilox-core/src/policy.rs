@@ -13,7 +13,7 @@ pub enum Action {
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-enum EmailAction {
+pub enum EmailAction {
     #[default]
     Redact,
     Block,
@@ -51,6 +51,14 @@ impl fmt::Display for PolicyError {
 impl std::error::Error for PolicyError {}
 
 impl Policy {
+    pub const fn with_email_action(email_action: EmailAction) -> Self {
+        Self { email_action }
+    }
+
+    pub const fn email_action(&self) -> EmailAction {
+        self.email_action
+    }
+
     /// Loads a versioned policy. Errors omit the input and parser details.
     pub fn from_json(text: &str) -> Result<Self, PolicyError> {
         if text.len() > MAX_POLICY_BYTES {
