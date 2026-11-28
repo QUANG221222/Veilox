@@ -1,19 +1,27 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { access, mkdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { extensionDir, root, setHostRegistration, writeHostManifest } from './native-host.mjs';
+import { checkManifest, executable, extensionDir, root, setHostRegistration, supportedPlatform, writeHostManifest } from './native-host.mjs';
 
 const target = fileURLToPath(new URL('../../target/', import.meta.url));
 const manifest = join(target, 'veilox-stage2-host.json');
 
 try {
-  if (process.platform !== 'win32') throw new Error('The Stage 2 Chrome pilot currently supports Windows.');
+  if (!supportedPlatform) throw new Error('The Chrome pilot supports Windows and macOS.');
   const operation = process.argv[2];
   if (operation === 'remove') {
     setHostRegistration('remove', manifest);
     console.log('VEILOX host removed. Disable or remove VEILOX for ChatGPT on chrome://extensions.');
+  } else if (operation === 'assert-installed') {
+    setHostRegistration(operation, manifest);
+    if (process.platform === 'win32') checkManifest(await readFile(manifest, 'utf8'));
+    await access(executable);
+    console.log('VEILOX host registration and executable verified.');
+  } else if (operation === 'assert-absent') {
+    setHostRegistration(operation, manifest);
+    console.log('VEILOX host registration absent.');
   } else if (operation === 'install') {
     const cargo = join(process.env.CARGO_HOME || join(homedir(), '.cargo'), 'bin');
     try {

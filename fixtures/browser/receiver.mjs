@@ -48,6 +48,7 @@ export async function startReceiver(fixtureUrl, {
         return;
       }
       entry.text = text;
+      entry.parsedAt = performance.now();
       response.writeHead(204).end();
     } catch {
       response.writeHead(400).end();

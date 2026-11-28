@@ -82,9 +82,9 @@ For both the Send button and Enter, Allow reaches the receiver exactly once with
 
 ## Stage 2 pilot on ChatGPT Web
 
-### Install on Windows
+### Install on Windows or macOS
 
-1. With Chrome, Node.js, pnpm and Rust installed, open Git Bash at the repository root and run `pnpm chatgpt:setup`. It builds and registers the Rust scanner for your Windows user and prints the extension folder.
+1. With Chrome, Node.js, pnpm and Rust installed, open Git Bash on Windows or Terminal on macOS. Run `pnpm chatgpt:setup` at the repository root. It builds and registers the Rust scanner for your user and prints the extension folder.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and select `apps/extension/stage-2`. If the extension is already loaded, click its **Reload** icon. [Chrome extension loading guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
 3. Refresh [ChatGPT](https://chatgpt.com/) and look for **VEILOX · Sẵn sàng kiểm tra khi gửi**. This confirms the scanner connection on a recognized form. The synthetic checks below verify the Send controls. The React desktop app can stay closed.
 
@@ -144,9 +144,10 @@ veilox/
 │   │   │   │   └── redact.rs           # Replace sensitive matches
 │   │   │   └── tests/
 │   │   │       └── inspection.rs       # Exercise the public Core API
-│   │   └── veilox-cli/
-│   │       ├── Cargo.toml
-│   │       └── src/main.rs             # Local inspection tool for developers
+│   │   ├── veilox-cli/
+│   │   │   ├── Cargo.toml
+│   │   │   └── src/main.rs             # Local inspection tool for developers
+│   │   └── veilox-store/               # Transactional local policy and history
 │   ├── native-host/                # Rust host and protocol tests
 │   ├── extension/
 │   │   ├── stage-1b/              # Loopback-only Chrome fixture extension
@@ -158,18 +159,18 @@ veilox/
 │       ├── tauri.mjs               # Connects the two build directories
 │       └── src-tauri/              # Tauri config and Rust commands
 ├── protocol/                       # Native Messaging and Send contracts
-├── policies/                       # [planned] Default policy for configurable release
+├── policies/                       # Example versioned policy
 ├── fixtures/                       # Synthetic inputs for repeatable tests
 │   ├── logs/
 │   ├── dotenv/
 │   └── browser/                    # Controlled composer and receiver
 ├── tests/                          # Cross-component tests
 │   └── e2e/                        # Verify what actually reaches the receiver
-├── benchmarks/                     # [planned] Detection accuracy and latency runs
+├── benchmarks/                     # Synthetic detection and latency measurements
 ├── tools/
 │   └── chatgpt/                    # Install and remove the Chrome pilot host
 ├── docs/                           # Browser compatibility evidence and planned design notes
-└── .github/workflows/              # [planned] Automated GitHub build and test
+└── .github/workflows/              # Automated GitHub build and test
 ```
 
 The CLI is a Rust workspace executable that developers can run to inspect text. Component tests live with their crate or app. Cross-component Chrome tests live in `tests/e2e/`, and reusable synthetic inputs live in `fixtures/`.
@@ -179,6 +180,8 @@ For the current inspection path, read [CLI main](apps/crates/veilox-cli/src/main
 ## Verify changes
 
 The [VEILOX stage delivery skill](.agent/skills/veilox-stages/SKILL.md) is the maintainer workflow for stage implementation, EGM Goldfish review and publication. Invoke it by its repository path. See the [Stage 3 record](docs/stage-3.md) for current progress.
+
+See the [installation and rollback guide](docs/installation.md) and [release candidate results](docs/stage-4.md) for packaging and platform evidence. [Benchmark commands](benchmarks/README.md)
 
 ```text
 cargo fmt --all --check

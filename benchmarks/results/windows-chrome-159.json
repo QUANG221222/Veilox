@@ -1,0 +1,64 @@
+{
+  "browser": "Chrome/159.0.8154.6",
+  "node": "v22.12.0",
+  "platform": "win32",
+  "architecture": "x64",
+  "host_profile": "debug",
+  "report": [
+    {
+      "name": "first_send_in_fresh_profile",
+      "tabs": 1,
+      "attempts": 1,
+      "received": 1,
+      "outcomes": {
+        "released": 1
+      },
+      "p50_ms": 340.9,
+      "p95_ms": 340.9
+    },
+    {
+      "name": "warm_sequential",
+      "tabs": 1,
+      "attempts": 20,
+      "received": 20,
+      "outcomes": {
+        "released": 20
+      },
+      "p50_ms": 177.7,
+      "p95_ms": 200.1
+    },
+    {
+      "name": "max_size",
+      "tabs": 1,
+      "attempts": 3,
+      "received": 3,
+      "outcomes": {
+        "released": 3
+      },
+      "p50_ms": 204.4,
+      "p95_ms": 213.8
+    },
+    {
+      "name": "max_size",
+      "tabs": 4,
+      "attempts": 12,
+      "received": 12,
+      "outcomes": {
+        "released": 12
+      },
+      "p50_ms": 247.2,
+      "p95_ms": 1261.8
+    },
+    {
+      "name": "max_size",
+      "tabs": 8,
+      "attempts": 24,
+      "received": 24,
+      "outcomes": {
+        "released": 24
+      },
+      "p50_ms": 283.8,
+      "p95_ms": 2081.2
+    }
+  ]
+}

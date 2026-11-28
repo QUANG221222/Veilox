@@ -14,6 +14,7 @@
     "test:stage-1b": "node tests/e2e/stage-1b.mjs",
     "test:stage-2": "node tests/e2e/stage-2.mjs",
     "test:stage-3": "node tests/e2e/stage-2.mjs --management",
+    "bench:browser": "node tests/e2e/stage-2.mjs --benchmark",
     "chatgpt:setup": "node tools/chatgpt/setup.mjs install",
     "chatgpt:remove": "node tools/chatgpt/setup.mjs remove"
   },

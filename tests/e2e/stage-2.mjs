@@ -7,11 +7,16 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { startReceiver } from '../../fixtures/browser/receiver.mjs';
 import { startDesktop } from './desktop-runtime.mjs';
+import { measureBrowser } from '../../benchmarks/run.mjs';
 import {
-  executable, extensionDir, extensionId, setHostRegistration, writeHostManifest,
+  executable, extensionDir, extensionId, setHostRegistration, supportedPlatform, writeHostManifest,
 } from '../../tools/chatgpt/native-host.mjs';
 
-if (process.platform !== 'win32') throw new Error('The Stage 2 fixture runs on Windows.');
+const benchmark = process.argv.includes('--benchmark');
+const management = process.argv.includes('--management');
+if (!supportedPlatform || (management && process.platform !== 'win32')) {
+  throw new Error(management ? 'The full desktop integration requires Windows WebView2.' : 'The Chrome fixture supports Windows and macOS.');
+}
 await access(executable).catch(() => {
   throw new Error('Build the host first with cargo build --locked -p veilox-native-host.');
 });
@@ -27,12 +32,12 @@ const fixtureHost = 'com.veilox.stage2_fixture';
 const hostBrowsers = ['Chrome', 'ChromeForTesting'];
 const temp = await realpath(tmpdir());
 const runDir = await mkdtemp(join(temp, 'veilox-stage2-'));
+const profile = join(runDir, 'profile');
 const hostManifest = join(runDir, 'host.json');
 const database = join(runDir, 'test.sqlite3');
 const marker = join(runDir, 'inspection-started');
 const afterMarker = join(runDir, 'decision-recorded');
 const holdFile = afterMarker + '.hold';
-const management = process.argv.includes('--management');
 const registered = [];
 let receiver;
 let control;
@@ -254,19 +259,21 @@ async function runManagementChecks(page, worker) {
   console.log('Desktop IPC / local metadata, purge and policy revision persist across restart.');
 }
 
-try {
+async function runFixture() {
   receiver = await startReceiver(url, {
     composer: new URL('../../fixtures/browser/chatgpt-composer.html', import.meta.url),
     scriptPolicy: "; script-src 'nonce-veilox-fixture'",
   });
-  control = await chromium.launch({ channel: 'chromium' });
-  const baseline = await control.newPage();
-  for (const [name, submit] of twoSteps) {
-    await openDraft(baseline, clean);
-    await checkRequests(baseline, [clean], () => submit(baseline), name + ' / browser control');
+  if (!benchmark) {
+    control = await chromium.launch({ channel: 'chromium' });
+    const baseline = await control.newPage();
+    for (const [name, submit] of twoSteps) {
+      await openDraft(baseline, clean);
+      await checkRequests(baseline, [clean], () => submit(baseline), name + ' / browser control');
+    }
+    await control.close();
+    control = null;
   }
-  await control.close();
-  control = null;
 
   const copiedExtension = join(runDir, 'extension');
   await cp(extensionDir, copiedExtension, { recursive: true });
@@ -277,18 +284,20 @@ try {
   await writeFile(manifestPath, JSON.stringify(manifest));
   await writeFile(join(copiedExtension, 'host-name.mjs'), 'export const hostName = ' + JSON.stringify(fixtureHost) + ';\n');
   await writeHostManifest(hostManifest, fixtureHost);
-  for (const browser of hostBrowsers) {
-    const registration = { browser, name: fixtureHost };
+  const registrations = process.platform === 'darwin'
+    ? [{ name: fixtureHost, profile }]
+    : hostBrowsers.map((browser) => ({ browser, name: fixtureHost }));
+  for (const registration of registrations) {
     setHostRegistration('test-install', hostManifest, registration);
     registered.push(registration);
   }
 
-  context = await chromium.launchPersistentContext(join(runDir, 'profile'), {
+  context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium',
     args: ['--disable-extensions-except=' + copiedExtension, '--load-extension=' + copiedExtension],
     env: {
       ...process.env,
-      VEILOX_STAGE2_DELAY_MS: management ? '900' : '600',
+      VEILOX_STAGE2_DELAY_MS: benchmark ? '0' : management ? '900' : '600',
       VEILOX_FIXTURE_DATABASE: database,
       ...(management ? {
         VEILOX_FIXTURE_INSPECTION_MARKER: marker,
@@ -299,6 +308,10 @@ try {
   if (management) context.on('console', (message) => browserDiagnostics.push(message.text()));
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 5000 });
   assert.equal(new URL(worker.url()).hostname, await extensionId());
+  if (benchmark) {
+    await measureBrowser(context, receiver, openDraft, twoSteps, badge);
+    return;
+  }
   const page = await context.newPage();
 
   const cases = [
@@ -392,6 +405,10 @@ try {
     }, name + ' / native host removed');
   }
   console.log(checks + ' browser receiver checks passed.');
+}
+
+try {
+  await runFixture();
 } finally {
   try {
     await Promise.all([control?.close(), context?.close(), desktop?.close()]);
