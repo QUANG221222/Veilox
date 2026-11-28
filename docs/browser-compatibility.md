@@ -21,7 +21,7 @@ The Stage 1B extension is scoped to its local fixture. See the [fixture protocol
 
 ## Stage 2 ChatGPT adapter
 
-The Windows suite runs the Stage 2 content script and service worker in an isolated Chrome for Testing profile and calls the actual Rust host. The copied extension points at the loopback fixture and uses a temporary host name. The HTTP receiver checks the count and exact UTF-8 body.
+The Windows suite runs the Stage 2 content script and service worker in an isolated Chrome for Testing profile and calls the actual Rust host. The copied extension points at the loopback fixture and uses a temporary host name. The HTTP receiver checks the POST count and the decoded UTF-8 draft text.
 
 | Scenario | Send button | Enter |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ The Windows suite runs the Stage 2 content script and service worker in an isola
 | Native host unavailable | 0 | 0 |
 | Textarea default value changes while live value stays the same | 1, exact draft | 1, exact draft |
 
-The suite also checks route changes during inspection, Shift+Enter for newlines, and Enter with an unrecognized Send control. All 27 receiver checks passed. Temporary registration and the Chrome testing profile were cleaned up.
+The suite also checks route changes during inspection, including returning to the original route, Shift+Enter for newlines, and Enter with an unrecognized Send control. All 29 receiver checks passed in the latest run. Temporary registration and the Chrome testing profile were cleaned up.
 
 ### Live ChatGPT Web smoke test
 
@@ -47,4 +47,19 @@ An isolated headed Chrome for Testing profile opened ChatGPT Web as a guest at 1
 | Synthetic credential | Draft stayed in the composer, zero visible turns or replies | Draft stayed in the composer, zero visible turns or replies |
 | Edited during inspection | Edited draft stayed in the composer, zero visible turns or replies | Edited draft stayed in the composer, zero visible turns or replies |
 
-Exact HTTP request bodies and counts are verified in the local receiver. The live evidence is at the UI level. Signed-in layouts have yet to be verified live. See the [pilot steps](../README.md#stage-2-pilot-on-chatgpt-web).
+The local receiver verifies POST counts and the exact decoded draft text. The live evidence is at the UI level. Signed-in layouts have yet to be verified live. See the [pilot steps](../README.md#stage-2-pilot-on-chatgpt-web).
+
+## Signed-in ChatGPT Web smoke test
+
+**Pending.** The Windows native host registration was verified, and `pnpm run test:stage-2` passed all 29 loopback receiver checks. The separate Browser Use session showed guest login controls and had no VEILOX status badge. Browser Use reported the Chrome provider unavailable. No signed-in submissions were attempted.
+
+Run this matrix in a signed-in Chrome session with VEILOX loaded. Use a separate temporary chat if the option is available, or a fresh chat reserved for the test. Confirm **VEILOX · Sẵn sàng kiểm tra khi gửi** first, then exercise the visible Send button and plain Enter individually.
+
+| Input | Action | Expected UI result |
+| --- | --- | --- |
+| `API_KEY=fixture-veilox-signed-in-send-123` | Click Send | **Đã giữ bản nháp** with the sensitive-data warning, exact draft remains, zero matching user turns |
+| `API_KEY=fixture-veilox-signed-in-enter-123` | Press Enter | **Đã giữ bản nháp** with the sensitive-data warning, exact draft remains, zero matching user turns |
+| Placeholder draft with marker `VEILOX-SEND` | Click Send | One matching user turn and an assistant response |
+| Placeholder draft with marker `VEILOX-ENTER` | Press Enter | One matching user turn and an assistant response |
+
+For each clean case, put `API_KEY=YOUR_API_KEY` on the first line and `Reply only VEILOX-SEND.` or `Reply only VEILOX-ENTER.` on the next line. Clear the held synthetic draft before starting another case. Record the browser and extension versions, the signed-in layout and the four observations. Keep account identifiers and unrelated conversation history out of the record. A missing badge or scanner-disconnected state leaves this matrix pending. Visible message counts describe UI behavior. The loopback fixture supplies separate POST-level evidence.

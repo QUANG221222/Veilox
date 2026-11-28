@@ -34,7 +34,7 @@ There were zero held or failed attempts in this run. End-to-end timing includes 
 
 | Platform or surface | Current evidence |
 | --- | --- |
-| Windows guest ChatGPT Web | Send and Enter passed the protocol 3 UI smoke test. Signed-in layouts are unverified. |
+| Windows ChatGPT Web | Send and Enter passed the protocol 3 guest UI smoke test. The [signed-in smoke test](browser-compatibility.md#signed-in-chatgpt-web-smoke-test) is pending in a browser session with both sign-in and VEILOX. |
 | Windows Chrome and desktop | Native Messaging setup and the WebView2 integration passed using synthetic data. |
 | Windows installer | The x64 MSI built locally and its product name, version, per-machine scope and executable payload were checked through Windows Installer. The hosted job installed the same source candidate, observed its desktop window, and removed the installation. |
 | macOS Chrome and desktop | The hosted job verified registration and removal, the isolated Chrome fixture, the arm64 application archive, executable permissions after extraction, process startup, and removal of the extracted bundle. Stock Chrome, live ChatGPT and full desktop IPC on macOS remain unverified. |
