@@ -36,8 +36,8 @@ There were zero held or failed attempts in this run. End-to-end timing includes 
 | --- | --- |
 | Windows guest ChatGPT Web | Send and Enter passed the protocol 3 UI smoke test. Signed-in layouts are unverified. |
 | Windows Chrome and desktop | Native Messaging setup and the WebView2 integration passed using synthetic data. |
-| Windows installer | The x64 MSI built locally and its product name, version, per-machine scope and executable payload were checked through Windows Installer. Installed-package launch and removal remain unverified. |
-| macOS Chrome and desktop | The first hosted run verified registration and removal, the isolated Chrome fixture, the arm64 application build, and executable permissions after archive extraction. Stock Chrome, live ChatGPT and full desktop IPC on macOS remain unverified. |
+| Windows installer | The x64 MSI built locally and its product name, version, per-machine scope and executable payload were checked through Windows Installer. The hosted job installed the same source candidate, observed its desktop window, and removed the installation. |
+| macOS Chrome and desktop | The hosted job verified registration and removal, the isolated Chrome fixture, the arm64 application archive, executable permissions after extraction, process startup, and removal of the extracted bundle. Stock Chrome, live ChatGPT and full desktop IPC on macOS remain unverified. |
 | Signed distribution | Windows signing and macOS notarization remain outside the source-check artifacts. |
 
 Follow the [installation, rollback and removal guide](installation.md). Repeat the synthetic Send checks after changing the browser, extension or host version.
@@ -45,3 +45,5 @@ Follow the [installation, rollback and removal guide](installation.md). Repeat t
 Goldfish review corrected latency endpoints and failure reporting, moved fixture manifests into the active macOS profile, and led to permission-preserving archive and rollback checks.
 
 The first hosted run at `7c897e4` passed on macOS. Its Windows job passed the Rust, desktop unit, setup and Stage 1B checks, then timed out waiting for the WebView2 test endpoint. Chromium WebView2 ignores browser-argument environment overrides for elevated processes. The debug Windows fixture now passes its loopback port and isolated profile through Tauri's window configuration. The workflow also checks the runtime prerequisite and adds process startup and removal smoke checks for the bundles. These smoke checks do not assert rendering of individual views. [First GitHub Actions run](https://github.com/QUANG221222/Veilox/actions/runs/46102723605) · [WebView2 behavior](https://github.com/MicrosoftEdge/WebView2Feedback/issues/5645)
+
+The hosted run at `153c89a` passed on both platforms. Windows passed the full 41-check browser and desktop integration plus the MSI install, window and uninstall smoke. macOS passed the 29-check Chrome fixture and the application archive smoke. The run published `veilox-windows-x64` and `veilox-macos-arm64`. [Successful GitHub Actions run and artifacts](https://github.com/QUANG221222/Veilox/actions/runs/46103618618)
