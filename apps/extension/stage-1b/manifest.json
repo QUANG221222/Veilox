@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "VEILOX Stage 1B Fixture",
+  "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmWvnf4o/RqSbZgYZvDoCReBVdZ8Ofh8pgDvAecOF+D0T7haW3JFOhsrEyk6vOJh9YAZBlrNE0XFP0btDh7d4zarI/0Hbqc2b76Yn64W0Zw7QM0VSiMNTjbSyiqKCtCUUI1MWYmP5gQuYazNNtvY1u60IK3tLOGMgcN2UiIDbV9ofO3AjM1Tw9XTkdHSNKonMVBbcKozi8qSSFPDssLSsO559Em3WbOVuTPu5cDxLyY++3rOw+lUlq3SNWDn/TZnmsVeNkS65nv1ToZKEOavCzL4/N6gIY8z1BKHQAzq+G4WKqX3ltbHvd0kllRtwuXsGbyw4mVAZUCMy5AAjCootwQIDAQAB",
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://127.0.0.1/veilox-fixture/*"
+      ],
+      "js": [
+        "config.js",
+        "content.js"
+      ]
+    }
+  ]
+}

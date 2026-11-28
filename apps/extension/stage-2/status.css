@@ -1,0 +1,23 @@
+#veilox-stage2-status {
+  position: fixed;
+  inset: max(0.75rem, env(safe-area-inset-top)) 0.75rem auto auto;
+  z-index: 2147483647;
+  max-inline-size: min(24rem, calc(100vw - 1.5rem));
+  overflow-wrap: anywhere;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #45635c;
+  border-radius: 0.625rem;
+  background: #122823;
+  color: #e0f6ef;
+  font: 500 0.875rem/1.5 system-ui, sans-serif;
+  box-shadow: 0 2px 12px #0003;
+  pointer-events: none;
+}
+
+#veilox-stage2-status:is([data-state="block"], [data-state="redact"], [data-state="stale"],
+  [data-state="unavailable"], [data-state="offline"], [data-state="unsupported"],
+  [data-state="form-changed"], [data-state="too-large"]) {
+  border-color: #906d3a;
+  background: #332616;
+  color: #ffebcd;
+}

@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "VEILOX for ChatGPT",
+  "description": "Checks text drafts locally when sending in the ChatGPT composer.",
+  "version": "0.2.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoOUjgfNPiuYdSQCaFmFodr2CClAXGFbRdy/9MdIlFm4+DhzRuvdzpKtssEunejKU3aOVptHJuoMchd41HVrUK4L+sT49T6cP1hBImqc7ujVH+yAOfQIQ75t6tEchDSFnvbdsDCQ0Lq4ulvhrhhDo+740npey1lCVt4CNiNNMWwhSuWSMiLx5qvJkLlVEvojv6HQpJx5L+j722cTqCNYvw6XOKEFQW/KXzih487KaKUpWL4p24Q3iy+6/0toN5e4hNWbBHDCorQAjeBl73vPHa9NnE4UMDwtrAv1PSFijWXzycqVN8JqxQKDhP89jVgRAOn9SjWk7RVUAPVZevE869wIDAQAB",
+  "permissions": ["nativeMessaging"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*"],
+      "run_at": "document_start",
+      "js": ["content.js"],
+      "css": ["status.css"]
+    }
+  ]
+}

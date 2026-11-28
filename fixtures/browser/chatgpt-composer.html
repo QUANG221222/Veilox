@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VEILOX Stage 2 composer fixture</title>
+<h1>Local composer fixture</h1>
+<form>
+  <div id="prompt-textarea" contenteditable="true" role="textbox" aria-label="Draft" aria-multiline="true"></div>
+  <button type="submit" data-testid="send-button">Send</button>
+</form>
+<script nonce="veilox-fixture">
+  const form = document.querySelector('form');
+  let editor = document.querySelector('#prompt-textarea');
+  const send = form.querySelector('button');
+  if (new URL(location.href).searchParams.has('textarea')) {
+    const textarea = document.createElement('textarea');
+    textarea.id = 'mobile-composer-prompt';
+    textarea.setAttribute('aria-label', 'Draft');
+    editor.replaceWith(textarea);
+    editor = textarea;
+    send.removeAttribute('data-testid');
+  }
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    fetch('receive', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: editor.value ?? editor.innerText }),
+    });
+  });
+  editor.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    form.requestSubmit(send);
+  });
+</script>
+</html>

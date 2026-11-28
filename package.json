@@ -10,6 +10,13 @@
     "dev": "pnpm --filter veilox-desktop tauri dev",
     "build": "pnpm --filter veilox-desktop tauri build",
     "build:frontend": "pnpm --filter veilox-desktop build",
-    "typecheck": "pnpm --filter veilox-desktop typecheck"
+    "typecheck": "pnpm --filter veilox-desktop typecheck",
+    "test:stage-1b": "node tests/e2e/stage-1b.mjs",
+    "test:stage-2": "node tests/e2e/stage-2.mjs",
+    "chatgpt:setup": "node tools/chatgpt/setup.mjs install",
+    "chatgpt:remove": "node tools/chatgpt/setup.mjs remove"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
   }
 }

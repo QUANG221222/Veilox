@@ -12,7 +12,7 @@ VEILOX is a local-first security harness for developers who paste logs or `.env`
 
 Checks run on the machine and accept up to 64 KiB of UTF-8 text. The CLI prints the decision and finding count. It does not echo the original or redacted text. An Allow result means the current rules found no match.
 
-The next milestone verifies supported ChatGPT Web Send paths in Chrome. The desktop Playground can inspect text through Rust Core. Browser enforcement, configurable policy and persistent desktop history are planned. See the [concept brief](concepts_brief.md) for the roadmap.
+The desktop Playground and the Stage 2 Chrome pilot use Rust Core. The Chrome pilot holds ChatGPT text drafts at Send and Enter for local inspection. Both paths passed the local fixture and a live smoke test in a guest session. See the [concept brief](concepts_brief.md) for the roadmap.
 
 ### Credential rules for logs and dotenv text
 
@@ -63,6 +63,53 @@ Use `pnpm start` from the root to open an existing desktop build. Use `pnpm buil
 
 Use `pnpm build` for a release build, or `pnpm build --debug --no-bundle -- --locked` for a Windows debug executable. The executable is generated at `apps/desktop/src-tauri/target/debug/veilox-desktop.exe`.
 
+## Stage 1B Chrome fixture on Windows
+
+Run from the repository root with Node.js, pnpm and Cargo available:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
+cargo build --locked -p veilox-native-host
+pnpm run test:stage-1b
+```
+
+The runner starts the loopback composer and receiver on port 4178, loads the fixture extension in Playwright's Chrome for Testing profile, and temporarily registers its native host under the current Windows user. It removes its registry entries and profile and shuts down the receiver on completion. Use synthetic text in this fixture.
+
+For both the Send button and Enter, Allow reaches the receiver exactly once with the checked draft. Block, a changed draft, and Redact held for editing give the receiver zero requests. The Stage 1B extension is scoped to its local fixture. See the [fixture protocol](protocol/native-messaging.md) and [browser test results](docs/browser-compatibility.md).
+
+## Stage 2 pilot on ChatGPT Web
+
+### Install on Windows
+
+1. With Chrome, Node.js, pnpm and Rust installed, open Git Bash at the repository root and run `pnpm chatgpt:setup`. It builds and registers the Rust scanner for your Windows user and prints the extension folder.
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and select `apps/extension/stage-2`. If the extension is already loaded, click its **Reload** icon. [Chrome extension loading guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
+3. Refresh [ChatGPT](https://chatgpt.com/) and look for **VEILOX · Sẵn sàng kiểm tra khi gửi**. The React desktop app can stay closed.
+
+### Test Send and Enter
+
+Paste this synthetic prompt into a new chat.
+
+```text
+Review the sample staging log, then reply OK.
+level=warn event=upstream_timeout retry=1
+APP_ENV=staging
+API_KEY=fixture-key-stage2-123
+```
+
+| Test | Click Send | Press Enter |
+| --- | --- | --- |
+| Keep the synthetic key | The draft stays in the composer and VEILOX reports **Đã giữ bản nháp** with the credential warning. | Try again with the same draft. Expect the same warning and no chat message. |
+| Replace the key line with `API_KEY=YOUR_API_KEY` | One message appears in the chat. | Paste a fresh copy with the placeholder and press Enter. One additional message appears. |
+
+If VEILOX says **Bộ quét cục bộ chưa kết nối**, run `pnpm chatgpt:setup` again, reload the extension, then refresh ChatGPT. Wait for the ready message before checking the credential rule.
+
+The pilot covers the recognized main text composer, the Send button and unmodified Enter. File attachments, voice and other ChatGPT surfaces are outside pilot coverage. A Redact decision keeps the draft in place for manual editing. The live smoke test used a guest session. Use synthetic text to verify a signed-in layout.
+
+To uninstall, remove **VEILOX for ChatGPT** from Chrome extensions, then run `pnpm chatgpt:remove` from the repo root.
+
+Run the isolated fixture with `pnpm exec playwright install chromium`, `cargo build --locked -p veilox-native-host`, and `pnpm run test:stage-2` after installing repo dependencies. See the [Chrome test results](docs/browser-compatibility.md#stage-2-chatgpt-adapter) and [native protocol](protocol/native-messaging.md#stage-2-chatgpt-pilot).
+
 ## Repository layout
 
 This is the current layout and the target layout for the MVP. A `[planned]` label applies to the whole branch below it. Add a folder when its first implementation lands.
@@ -94,39 +141,34 @@ veilox/
 │   │   └── veilox-cli/
 │   │       ├── Cargo.toml
 │   │       └── src/main.rs             # Local inspection tool for developers
-│   ├── native-host/                # [planned]
-│   │   ├── src/                    # Chrome messaging, validation, call Core
-│   │   ├── manifests/              # Native host registration templates
-│   │   └── tests/                  # Message framing and version compatibility
-│   ├── extension/                  # [planned]
-│   │   ├── src/adapters/           # ChatGPT Web Send handling
-│   │   ├── src/background/         # Connect to native host and track attempts
-│   │   └── src/ui/                 # Protection status and decision messages
+│   ├── native-host/                # Rust host and protocol tests
+│   ├── extension/
+│   │   ├── stage-1b/              # Loopback-only Chrome fixture extension
+│   │   └── stage-2/               # ChatGPT text composer extension
 │   └── desktop/
 │       ├── frontend/               # React, Tailwind CSS, Vite and pnpm
 │       │   ├── src/                # Overview, Playground and typed Tauri calls
 │       │   └── package.json
 │       ├── tauri.mjs               # Connects the two build directories
 │       └── src-tauri/              # Tauri config and Rust commands
-├── protocol/                       # [planned] Shared versioned message schemas
+├── protocol/                       # Native Messaging and Send contracts
 ├── policies/                       # [planned] Default policy for configurable release
 ├── fixtures/                       # Synthetic inputs for repeatable tests
 │   ├── logs/
 │   ├── dotenv/
-│   └── browser/                    # [planned] Controlled composer and receiver
-├── tests/                          # [planned] Cross-component tests
+│   └── browser/                    # Controlled composer and receiver
+├── tests/                          # Cross-component tests
 │   └── e2e/                        # Verify what actually reaches the receiver
 ├── benchmarks/                     # [planned] Detection accuracy and latency runs
-├── tools/                          # [planned] Maintainer-only repository utilities
-│   ├── fixture-generation/         # Generate synthetic datasets
-│   └── dev-install/                # Install and remove local test builds
-├── docs/                           # [planned] Architecture, setup and design decisions
+├── tools/
+│   └── chatgpt/                    # Install and remove the Chrome pilot host
+├── docs/                           # Browser compatibility evidence and planned design notes
 └── .github/workflows/              # [planned] Automated GitHub build and test
 ```
 
-The CLI is a Rust workspace executable that developers can run to inspect text. The `tools/` folder is for maintaining this repository. Component tests live with their crate or app. Cross-component Chrome tests live in `tests/e2e/`, and reusable synthetic inputs live in `fixtures/`.
+The CLI is a Rust workspace executable that developers can run to inspect text. Component tests live with their crate or app. Cross-component Chrome tests live in `tests/e2e/`, and reusable synthetic inputs live in `fixtures/`.
 
-For the current inspection path, read [CLI main](apps/crates/veilox-cli/src/main.rs), [Core harness](apps/crates/veilox-core/src/harness.rs), then [inspection tests](apps/crates/veilox-core/tests/inspection.rs). In the planned browser path, the Chrome adapter holds Send, the native host calls the same Core harness, and the adapter applies the decision to that Send attempt. See [the concept brief](concepts_brief.md) for milestones.
+For the current inspection path, read [CLI main](apps/crates/veilox-cli/src/main.rs), [Core harness](apps/crates/veilox-core/src/harness.rs), then [inspection tests](apps/crates/veilox-core/tests/inspection.rs). In the browser pilot, the Chrome adapter holds Send, the native host calls the same Core harness, and the adapter applies the decision to that Send attempt. See [the concept brief](concepts_brief.md) for milestones.
 
 ## Verify changes
 
