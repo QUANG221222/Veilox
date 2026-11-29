@@ -1,11 +1,24 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
+import type { Messages } from './i18n';
 
 export type DesktopStatus = {
   version: string;
   maxInputBytes: number;
+  maxRewriteInputBytes: number;
+  externalPromptMonitor: boolean;
 };
 
 export type InspectionAction = 'allow' | 'redact' | 'block';
+export type LineFinding = {
+  line: number;
+  ruleId:
+    | 'pii.email'
+    | 'credential.private_key_header'
+    | 'credential.api_key_assignment'
+    | 'credential.token_assignment'
+    | 'credential.bearer_authorization'
+    | 'credential.password_assignment';
+};
 export type EmailAction = 'redact' | 'block';
 
 export type PolicyState = { revision: number; emailAction: EmailAction };
@@ -34,6 +47,33 @@ export function inspectText(text: string): Promise<InspectionResult> {
   return invoke('inspect_text', { text });
 }
 
+export function inspectLines(text: string): Promise<LineFinding[]> {
+  return invoke('inspect_lines', { text });
+}
+
+export type RewriteResult = { rewrittenText: string; inputRedacted: boolean };
+
+export function rewritePrompt(text: string): Promise<RewriteResult> {
+  return invoke('rewrite_prompt', { text });
+}
+
+export type PromptMonitorStatus = {
+  state: 'idle' | 'arming' | 'chosen' | 'watching' | 'paused' | 'noTarget' | 'tooLarge' | 'unavailable' | 'unsupported';
+  program: string | null;
+  seconds: number;
+  lines: LineFinding[];
+  truncated: boolean;
+  locale: string;
+};
+
+export function getPromptMonitorStatus(): Promise<PromptMonitorStatus> {
+  return invoke('prompt_monitor_status');
+}
+
+export function controlPromptMonitor(action: 'arm' | 'confirm' | 'stop', locale: string): Promise<void> {
+  return invoke('prompt_monitor_control', { action, locale });
+}
+
 export function loadManagement(): Promise<ManagementState> {
   return invoke('load_management');
 }
@@ -46,19 +86,19 @@ export function purgeHistory(): Promise<void> {
   return invoke('purge_history');
 }
 
-export function inspectionErrorMessage(error: unknown, maxInputBytes: number): string {
+export function inspectionErrorMessage(error: unknown, formattedLimit: string, messages: Messages): string {
   switch (error) {
     case 'input_too_large':
-      return `Use at most ${maxInputBytes.toLocaleString()} bytes of UTF-8 text.`;
+      return messages.playgroundPage.inputTooLarge(formattedLimit);
     case 'verification_failed':
-      return 'The redacted result could not be verified. Edit the draft and try again.';
+      return messages.playgroundPage.verificationFailed;
     case 'stale_policy':
-      return 'The policy changed during this action. Reload the current settings and try again.';
+      return messages.stalePolicy;
     case 'unsupported_storage':
-      return 'The database belongs to another application or version. Use the matching VEILOX version.';
+      return messages.unsupportedStorage;
     case 'storage_unavailable':
-      return 'VEILOX could not access local storage. Try again.';
+      return messages.storageUnavailable;
     default:
-      return 'The local inspection could not complete. Try again.';
+      return messages.playgroundPage.inspectionFailed;
   }
 }

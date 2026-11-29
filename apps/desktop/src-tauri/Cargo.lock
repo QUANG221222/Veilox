@@ -3964,11 +3964,14 @@ dependencies = [
 name = "veilox-desktop"
 version = "0.1.0"
 dependencies = [
+ "reqwest",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "veilox-core",
  "veilox-store",
+ "windows",
 ]
 
 [[package]]

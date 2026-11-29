@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use veilox_core::{
-    Action, EmailAction, InspectionError, MAX_INPUT_BYTES, Policy, inspect_with_policy,
+    Action, EmailAction, InspectionError, MAX_INPUT_BYTES, Policy, find_matching_lines,
+    inspect_with_policy,
 };
 use veilox_store::{HistoryEntry, PolicySnapshot, Source, Store, StoreError};
 
@@ -9,6 +10,8 @@ use veilox_store::{HistoryEntry, PolicySnapshot, Source, Store, StoreError};
 pub(crate) struct DesktopStatus {
     version: &'static str,
     max_input_bytes: usize,
+    max_rewrite_input_bytes: usize,
+    external_prompt_monitor: bool,
 }
 
 #[derive(Serialize)]
@@ -54,6 +57,15 @@ impl From<StoreError> for InspectionFailure {
             StoreError::StaleRevision => Self::StalePolicy,
             StoreError::UnsupportedSchema => Self::UnsupportedStorage,
             _ => Self::StorageUnavailable,
+        }
+    }
+}
+
+impl From<InspectionError> for InspectionFailure {
+    fn from(error: InspectionError) -> Self {
+        match error {
+            InspectionError::InputTooLarge => Self::InputTooLarge,
+            InspectionError::RedactionVerificationFailed => Self::VerificationFailed,
         }
     }
 }
@@ -120,7 +132,27 @@ pub(crate) fn desktop_status() -> DesktopStatus {
     DesktopStatus {
         version: env!("CARGO_PKG_VERSION"),
         max_input_bytes: MAX_INPUT_BYTES,
+        max_rewrite_input_bytes: veilox_desktop::rewrite_engine::MAX_REWRITE_INPUT_BYTES,
+        external_prompt_monitor: cfg!(windows),
     }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct LineFinding {
+    line: usize,
+    rule_id: &'static str,
+}
+
+#[tauri::command]
+pub(crate) async fn inspect_lines(text: String) -> Result<Vec<LineFinding>, InspectionFailure> {
+    Ok(find_matching_lines(&text)?
+        .into_iter()
+        .map(|(line, rule_id)| LineFinding {
+            line,
+            rule_id: rule_id.as_str(),
+        })
+        .collect())
 }
 
 #[tauri::command]
@@ -136,10 +168,7 @@ fn inspect_on_store(
     text: &str,
 ) -> Result<InspectionResponse, InspectionFailure> {
     let snapshot = store.snapshot()?;
-    let decision = inspect_with_policy(text, snapshot.policy()).map_err(|error| match error {
-        InspectionError::InputTooLarge => InspectionFailure::InputTooLarge,
-        InspectionError::RedactionVerificationFailed => InspectionFailure::VerificationFailed,
-    })?;
+    let decision = inspect_with_policy(text, snapshot.policy())?;
     let count =
         u32::try_from(decision.finding_count).map_err(|_| InspectionFailure::CoreUnavailable)?;
     store.record_decision(snapshot, Source::Desktop, decision.action, count)?;
@@ -183,7 +212,7 @@ pub(crate) async fn purge_history() -> Result<(), InspectionFailure> {
     with_store(|store| Ok(store.purge()?)).await
 }
 
-async fn with_store<T: Send + 'static>(
+pub(crate) async fn with_store<T: Send + 'static>(
     action: impl FnOnce(&mut Store) -> Result<T, InspectionFailure> + Send + 'static,
 ) -> Result<T, InspectionFailure> {
     tauri::async_runtime::spawn_blocking(move || {

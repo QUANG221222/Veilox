@@ -7,7 +7,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
-export async function startDesktop(runDir, database) {
+export async function startDesktop(runDir, database, { ollamaPort } = {}) {
   const executable = fileURLToPath(new URL('../../apps/desktop/src-tauri/target/debug/veilox-desktop.exe', import.meta.url));
   await access(executable).catch(() => {
     throw new Error('Build the desktop first with pnpm build --debug --no-bundle -- --locked.');
@@ -26,8 +26,9 @@ export async function startDesktop(runDir, database) {
     env: {
       ...process.env,
       VEILOX_FIXTURE_DATABASE: database,
-      VEILOX_FIXTURE_WEBVIEW_PROFILE: profile,
-      VEILOX_FIXTURE_WEBVIEW_PORT: String(port),
+      ...(ollamaPort === undefined ? {} : { VEILOX_FIXTURE_OLLAMA_PORT: String(ollamaPort) }),
+      WEBVIEW2_USER_DATA_FOLDER: profile,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-address=127.0.0.1 --remote-debugging-port=' + port,
     },
   });
   const diagnostics = [[], [], []];

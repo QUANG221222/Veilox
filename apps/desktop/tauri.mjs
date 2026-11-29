@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -31,7 +31,9 @@ async function openDesktop() {
   const name = process.platform === 'win32' ? 'veilox-desktop.exe' : 'veilox-desktop';
   const executable = ['release', 'debug']
     .map((profile) => fileURLToPath(new URL(`target/${profile}/${name}`, tauri)))
-    .find(existsSync);
+    .map((path) => ({ path, stats: statSync(path, { throwIfNoEntry: false }) }))
+    .filter(({ stats }) => stats?.isFile())
+    .sort((first, second) => second.stats.mtimeMs - first.stats.mtimeMs)[0]?.path;
 
   if (!executable) {
     throw new Error('Desktop build missing. Run pnpm build before pnpm start.');

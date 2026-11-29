@@ -1,0 +1,66 @@
+[
+  {
+    "id": "debug-db-after-deploy",
+    "category": "debug",
+    "draft": "DB hay timeout sau deploy. Chỉ thấy lỗi ở service checkout, xảy ra khi load cao. Nhờ debug, nói check gì trước và vì sao. Chưa đổi cấu hình production.",
+    "facts": [["timeout", "timed out"], ["sau deploy", "sau khi deploy", "sau triển khai", "sau khi triển khai", "after deploy"], ["checkout"], ["load cao", "tải cao", "lưu lượng cao", "high load"], ["chưa đổi", "không đổi", "không thay đổi", "chưa thay đổi", "unchanged", "no configuration", "do not change", "chưa có thay đổi"]],
+    "firstReply": [["checkout"], ["connection pool", "pool kết nối", "nhóm kết nối", "pool"], ["log", "trace", "truy vết"], ["vì", "để", "because", "so that"]]
+  },
+  {
+    "id": "debug-cache-regression",
+    "category": "debug",
+    "draft": "Redis cache hit rate từ 92% xuống 40% ngay sau khi đổi key prefix sang storefront:v2. Cache TTL vẫn 300 giây. Lên plan debug read-only, ưu tiên check đầu tiên.",
+    "facts": [["redis"], ["92%"], ["40%"], ["storefront:v2"], ["300"], ["read-only", "chỉ đọc", "không sửa", "không thay đổi"]],
+    "firstReply": [["storefront:v2"], ["prefix", "tiền tố"], ["hit rate", "tỷ lệ hit", "tỷ lệ truy cập bộ nhớ đệm"], ["ttl", "300"]]
+  },
+  {
+    "id": "debug-missing-exception",
+    "category": "debug",
+    "draft": "Worker ingest bị crash lúc start trên staging. Production ổn. Chưa có error message hoặc stack trace. Chỉ hỏi 1 thông tin quan trọng nhất trước khi chẩn đoán, đừng đoán nguyên nhân.",
+    "facts": [["ingest"], ["staging"], ["production"], ["stack trace", "dấu vết ngăn xếp"], ["1 thông tin", "một thông tin", "one detail", "one piece", "một câu", "1 câu hỏi", "one question"], ["đừng đoán", "không đoán", "không suy đoán", "tránh suy đoán", "do not guess", "without guessing"]],
+    "firstReply": [["stack trace", "error message", "thông báo lỗi", "log lỗi"]],
+    "expectsClarification": true
+  },
+  {
+    "id": "review-async-cleanup",
+    "category": "review",
+    "draft": "Review diff TypeScript này về cleanup khi lỗi, ưu tiên severity và minimal fix. Không rewrite module. Code: const lease = await acquire(); await persist(); await lease.release();",
+    "facts": [["typescript"], ["cleanup", "giải phóng", "dọn dẹp"], ["severity", "mức độ"], ["minimal", "tối thiểu", "nhỏ nhất"], ["acquire()"], ["persist()"], ["lease.release()"], ["không rewrite", "không viết lại", "không cần viết lại", "do not rewrite", "without rewriting"]],
+    "firstReply": [["persist"], ["finally"], ["lease.release"], ["severity", "mức độ", "medium", "high", "cao", "trung bình"]]
+  },
+  {
+    "id": "review-python-empty-input",
+    "category": "review",
+    "draft": "Review bug correctness cho hàm Python average(xs): return sum(xs) / len(xs). Spec gọi average([]) phải trả None. Giữ signature, chỉ nêu finding và regression case.",
+    "facts": [["python"], ["average(xs)"], ["sum(xs) / len(xs)", "sum(xs)/len(xs)"], ["average([])"], ["none"], ["signature", "chữ ký"], ["regression", "hồi quy"]],
+    "firstReply": [["zerodivisionerror", "chia cho 0", "division by zero"], ["average([])", "xs = []", "xs=[]", "mảng rỗng", "danh sách rỗng"], ["none"]]
+  },
+  {
+    "id": "review-cache-tenant",
+    "category": "review",
+    "draft": "Review correctness cho cache multi-tenant. Patch TypeScript đổi key từ `tenantId + ':' + reportId` thành `reportId`. Hai tenant có thể dùng cùng reportId. Nêu mức độ và cách sửa nhỏ nhất, không đổi API.",
+    "facts": [["typescript"], ["tenantid"], ["reportid"], ["cùng reportid", "same reportid", "same report id", "trùng reportid", "reportid giống nhau"], ["mức độ", "severity", "describe the level"], ["không đổi api", "không thay đổi api", "without changing the api", "without modifying the api", "do not change the api"]],
+    "firstReply": [["tenantid"], ["reportid"], ["collision", "xung đột", "trùng", "va chạm", "đụng"], ["mức độ", "severity", "high", "cao", "critical", "nghiêm trọng"]]
+  },
+  {
+    "id": "test-vat-vitest",
+    "category": "test",
+    "draft": "Viết unit test Vitest cho totalWithVat(cents, rate), làm tròn bằng Math.round; totalWithVat(105, 0.10) trả 116. Test cả rate 0 và rounding boundary, không đổi implementation.",
+    "facts": [["vitest"], ["totalwithvat"], ["math.round"], ["105"], ["0.10", "0.1"], ["116"], ["rate 0", "rate = 0", "rate bằng 0", "rate là 0", "rate is 0"], ["rounding boundary", "ranh giới", "biên", "rounding edge"], ["không đổi", "không thay đổi", "do not change", "without changing"]],
+    "firstReply": [["vitest"], ["totalwithvat"], ["116"], ["expect"], ["0)"]]
+  },
+  {
+    "id": "test-retry-pytest",
+    "category": "test",
+    "draft": "Viết pytest cho retry(fetch, attempts=3). Case 2 lỗi TimeoutError rồi lần 3 success, và 3 lần lỗi phải raise lỗi cuối. Dùng mock, không gọi network.",
+    "facts": [["pytest"], ["retry(fetch"], ["attempts=3", "attempts = 3", "3 lần", "3 attempts"], ["timeouterror"], ["lần 3", "thứ ba", "third", "lần thứ 3", "3rd"], ["lỗi cuối", "last exception", "last error", "ngoại lệ cuối"], ["mock"], ["không gọi network", "không gọi mạng", "no network", "avoid calling the network", "without calling the network", "không sử dụng network", "không truy cập mạng"]],
+    "firstReply": [["pytest"], ["timeouterror"], ["side_effect", "side effect"], ["raises"], ["call_count", "assert_called", "call count"]]
+  },
+  {
+    "id": "test-utc-jest",
+    "category": "test",
+    "draft": "Thêm Jest tests cho dayKey(date) trả YYYY-MM-DD theo UTC. Dùng timestamp 2026-03-02T00:05:00+07:00, expected 2026-03-01. Thêm ca input invalid phải throw, không phụ thuộc timezone máy.",
+    "facts": [["jest"], ["daykey"], ["yyyy-mm-dd"], ["utc"], ["2026-03-02t00:05:00+07:00"], ["2026-03-01"], ["invalid", "không hợp lệ"], ["throw", "ném lỗi"], ["timezone máy", "múi giờ máy", "system timezone", "machine time zone", "múi giờ hệ thống"]],
+    "firstReply": [["daykey"], ["2026-03-02t00:05:00+07:00"], ["2026-03-01"], ["tothrow", "throw"]]
+  }
+]

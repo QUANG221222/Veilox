@@ -59,9 +59,34 @@ pnpm run dev
 
 Wait for the VEILOX window to open. Closing the window ends the dev session and frees the local Vite port (1420).
 
-Use `pnpm start` from the root to open an existing desktop build. Use `pnpm build:frontend` to type-check and build just the frontend. Launch the desktop runtime to use the Playground. Load the built-in synthetic sample and inspect it to see the email replacement. Drafts and results stay in memory during the session.
+Choose **Tiếng Việt** or **English** in the desktop toolbar. VEILOX remembers the selected language on this machine.
+
+### Enable live warnings in ChatGPT Desktop on Windows
+
+1. Open VEILOX and ChatGPT Desktop. In VEILOX, choose **Quét app khác / App monitoring** and click **Chọn ô prompt / Choose prompt field**.
+2. Switch to ChatGPT Desktop, click the message composer and keep the cursor there until the **10-second** countdown ends.
+3. Return to VEILOX and click **Bắt đầu quét / Start monitoring**. Switch back to the same composer.
+4. In a new draft, type `Check checkout`, use **Shift+Enter** to make a new line, and type `API_KEY=fixture-desktop-test-123`. VEILOX should show **Dòng 2 / Line 2**. Delete the key line while leaving the composer focused and confirm the warning clears. Leave the draft unsent.
+
+A Windows test in ChatGPT Desktop confirmed the line 2 warning and that it cleared after the key was removed. Monitoring pauses when the selected composer loses focus. Use **Dừng quét / Stop monitoring** to end the session. This feature gives local warnings while typing and leaves sending under the user's control.
+
+### Monitor a VS Code Chat field
+
+For the built-in Chat view in VS Code on Windows, run `pnpm vscode:setup` from the repository root and reload the VS Code window. This installs the local **VEILOX Chat Support** extension. It provides the accessibility default required by the chat field without editing the profile's settings file. Explicit VS Code settings take precedence, and disabling the companion removes its default. Screen reader optimized mode can affect editor features such as minimap and folding. [VS Code accessibility settings](https://code.visualstudio.com/docs/configure/accessibility/accessibility)
+
+To build the VSIX without installing it, run `pnpm vscode:package`. The package is written to `apps/extension/vscode/veilox-chat-support.vsix`.
+
+Use `pnpm start` from the root to open the most recently built desktop executable. Use `pnpm build:frontend` to type-check and build just the frontend. Playground inspection requires the Tauri desktop window. Paste text for any AI service, or load the built-in synthetic sample to try email redaction. Automatic Send and Enter interception is available on ChatGPT Web through the Chrome extension. Drafts and results stay in memory during the session.
 
 Use `pnpm build` for a release build, or `pnpm build --debug --no-bundle -- --locked` for a Windows debug executable. The executable is generated at `apps/desktop/src-tauri/target/debug/veilox-desktop.exe`.
+
+In **Playground / Quét bản nháp**, paste a draft and choose **Rewrite prompt / Viết lại prompt**. With an empty editor, **Try a rewrite example / Thử viết lại mẫu** runs a synthetic checkout example. The feature uses `qwen2.5:3b-instruct-q4_K_M` in local Ollama. Open Ollama and run `ollama pull qwen2.5:3b-instruct-q4_K_M` if the model is missing. VEILOX checks the draft and the proposed rewrite against the current Rust policy. The comparison opens when a verified rewrite is ready. **Keep original** preserves the draft, **Use rewrite** puts the proposal in the editor, and **Copy rewrite** copies it for use in any AI app. The rewrite path keeps both versions in memory and supports drafts up to 2,400 UTF-8 bytes.
+
+The rewrite harness also checks recognized Vietnamese and English restrictions such as `chỉ lỗi lúc tải cao`, `không đổi cấu hình`, and `do not restart`. It keeps the original in the editor when a recognized clause is missing or rewritten. Review both versions for other facts and conditions. For ChatGPT Desktop and IDE chat, use **Copy rewrite** and paste the result into the target composer. Windows app monitoring provides separate warnings for a selected compatible field.
+
+On Windows, run `pnpm test:rewrite` after building the debug executable to verify the rewrite workflow against a loopback test model.
+
+Run `pnpm bench:rewrite` to measure local Qwen rewrites on the [synthetic prompts held out for evaluation](fixtures/prompt-rewrite/holdout.json).
 
 Open **Management** to choose the policy for matched email addresses and review local decision history. Policy changes apply to Playground and the Chrome extension after the Stage 3 host and extension have been updated. History stores only decision metadata and can be cleared from Management. See the [Stage 3 record](docs/stage-3.md).
 

@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[[example]]
+name = "evaluate_rewrite"
+path = "../../../tools/rewrite/evaluate.rs"
+
 [workspace]
 resolver = "3"
 
@@ -11,7 +15,20 @@ resolver = "3"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+reqwest = { version = "0.13.5", default-features = false, features = ["json"] }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 tauri = { version = "2", features = [] }
 veilox-core = { path = "../../crates/veilox-core" }
 veilox-store = { path = "../../crates/veilox-store" }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_Accessibility",
+    "Win32_UI_WindowsAndMessaging",
+] }

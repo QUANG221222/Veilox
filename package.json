@@ -14,7 +14,11 @@
     "test:stage-1b": "node tests/e2e/stage-1b.mjs",
     "test:stage-2": "node tests/e2e/stage-2.mjs",
     "test:stage-3": "node tests/e2e/stage-2.mjs --management",
+    "test:rewrite": "node tests/e2e/prompt-rewrite.mjs",
     "bench:browser": "node tests/e2e/stage-2.mjs --benchmark",
+    "bench:rewrite": "cargo run --quiet --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --example evaluate_rewrite --",
+    "vscode:package": "cd apps/extension/vscode && pnpm dlx @vscode/vsce@4.1.1 package --no-dependencies --skip-license --out veilox-chat-support.vsix",
+    "vscode:setup": "pnpm run vscode:package && code --install-extension apps/extension/vscode/veilox-chat-support.vsix",
     "chatgpt:setup": "node tools/chatgpt/setup.mjs install",
     "chatgpt:remove": "node tools/chatgpt/setup.mjs remove"
   },

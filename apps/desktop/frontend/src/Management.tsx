@@ -1,26 +1,31 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { History, Settings2 } from 'lucide-react';
+import { History, RefreshCw, Settings2 } from 'lucide-react';
 import { isDesktop, loadManagement, purgeHistory, savePolicy } from './desktop-api';
 import type { EmailAction, ManagementState } from './desktop-api';
 
-const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
-const actions = { allow: 'Allow', redact: 'Redact', block: 'Block' };
+import type { Locale, Messages } from './i18n';
 
-function errorMessage(failure: unknown) {
-  if (failure === 'stale_policy') return 'This policy changed elsewhere. Refresh before saving again.';
-  if (failure === 'unsupported_storage') return 'Open these settings in a compatible VEILOX version.';
-  return 'VEILOX could not access local storage. Try again.';
+function errorMessage(failure: unknown, messages: Messages) {
+  if (failure === 'stale_policy') return messages.managementPage.stalePolicy;
+  if (failure === 'unsupported_storage') return messages.managementPage.unsupportedStorage;
+  return messages.storageUnavailable;
 }
 
-export function Management({ setMutationPending }: { setMutationPending: (pending: boolean) => void }) {
+export function Management({ setMutationPending, locale, messages }: {
+  setMutationPending: (pending: boolean) => void;
+  locale: Locale;
+  messages: Messages;
+}) {
+  const page = messages.managementPage;
+  const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
   const [data, setData] = useState<ManagementState | null>(null);
   const [emailAction, setEmailAction] = useState<EmailAction>('redact');
   const [busy, setBusy] = useState(isDesktop);
   const [refresh, setRefresh] = useState(0);
   const [confirmPurge, setConfirmPurge] = useState(false);
-  const [failure, setFailure] = useState('');
-  const [notice, setNotice] = useState('');
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
+  const [notice, setNotice] = useState<'saved' | 'deleted' | null>(null);
   const [stale, setStale] = useState(false);
 
   useEffect(() => {
@@ -36,7 +41,7 @@ export function Management({ setMutationPending }: { setMutationPending: (pendin
       },
       (error) => {
         if (!active) return;
-        setFailure(errorMessage(error));
+        setFailure({ error });
         setBusy(false);
       },
     );
@@ -45,8 +50,8 @@ export function Management({ setMutationPending }: { setMutationPending: (pendin
 
   function refreshData() {
     setBusy(true);
-    setFailure('');
-    setNotice('');
+    setFailure(null);
+    setNotice(null);
     setConfirmPurge(false);
     setRefresh((version) => version + 1);
   }
@@ -56,14 +61,14 @@ export function Management({ setMutationPending }: { setMutationPending: (pendin
     if (!data || busy || stale) return;
     setBusy(true);
     setMutationPending(true);
-    setFailure('');
-    setNotice('');
+    setFailure(null);
+    setNotice(null);
     try {
       const policy = await savePolicy(data.policy.revision, emailAction);
       setData({ ...data, policy });
-      setNotice('Policy saved.');
+      setNotice('saved');
     } catch (error) {
-      setFailure(errorMessage(error));
+      setFailure({ error });
       if (error === 'stale_policy') setStale(true);
     } finally {
       setBusy(false);
@@ -75,15 +80,15 @@ export function Management({ setMutationPending }: { setMutationPending: (pendin
     if (!data || busy || !confirmPurge) return;
     setBusy(true);
     setMutationPending(true);
-    setFailure('');
-    setNotice('');
+    setFailure(null);
+    setNotice(null);
     try {
       await purgeHistory();
       setData({ ...data, history: [] });
       setConfirmPurge(false);
-      setNotice('Local decision history cleared.');
+      setNotice('deleted');
     } catch (error) {
-      setFailure(errorMessage(error));
+      setFailure({ error });
     } finally {
       setBusy(false);
       setMutationPending(false);
@@ -92,26 +97,28 @@ export function Management({ setMutationPending }: { setMutationPending: (pendin
 
   return (
     <>
-      <div className="page-heading">
-        <h1 id="management-title" tabIndex={-1}>Management</h1>
-        <p>Manage the shared policy for Playground and Chrome, and review local decisions.</p>
+      <div className="page-heading flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 id="management-title" tabIndex={-1}>{messages.management}</h1>
+          <p>{page.intro}</p>
+        </div>
+        {isDesktop && <button type="button" className="button-secondary" disabled={busy} onClick={refreshData}><RefreshCw size={15} aria-hidden="true" /> {page.refresh}</button>}
       </div>
-      {!isDesktop && <p className="text-sm text-muted">Open the desktop app to manage local settings.</p>}
+      {!isDesktop && <p className="text-sm text-muted">{page.openDesktop}</p>}
       {isDesktop && (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-3">
-            <button type="button" className="button-secondary" disabled={busy} onClick={refreshData}>Refresh</button>
-            <p role="status" className="text-sm text-muted">{busy ? 'Working…' : notice}</p>
-            {failure && <p role="alert" className="text-sm text-blocked">{failure}</p>}
+          <div className="flex flex-wrap items-center gap-3">
+            <p role="status" className="mb-4 rounded-lg border border-line bg-panel px-4 py-2.5 text-sm text-muted empty:sr-only">{busy ? page.working : notice && page[notice]}</p>
+            {failure && <p role="alert" className="mb-4 text-sm text-blocked">{errorMessage(failure.error, messages)}</p>}
           </div>
           {data && (
-            <div className="grid items-start gap-4 xl:grid-cols-[minmax(16rem,0.7fr)_minmax(0,1.3fr)]">
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(15rem,0.72fr)_minmax(0,1.28fr)]">
               <form className="panel" onSubmit={handleSave}>
                 <h2 className="panel-heading flex items-center gap-2 font-semibold">
-                  <Settings2 size={18} className="text-accent" aria-hidden="true" /> Policy
+                  <Settings2 size={18} className="text-accent" aria-hidden="true" /> {page.policy}
                 </h2>
                 <div className="space-y-3 p-4 sm:p-5">
-                  <label htmlFor="email-action" className="block text-sm font-medium">Email addresses</label>
+                  <label htmlFor="email-action" className="block text-sm font-medium">{page.emails}</label>
                   <select
                     id="email-action"
                     className="min-h-11 w-full rounded-lg border border-line bg-field px-3 text-sm"
@@ -119,15 +126,15 @@ export function Management({ setMutationPending }: { setMutationPending: (pendin
                     disabled={busy}
                     onChange={(event) => setEmailAction(event.currentTarget.value === 'block' ? 'block' : 'redact')}
                   >
-                    <option value="redact">Redact matched addresses</option>
-                    <option value="block">Block drafts with addresses</option>
+                    <option value="redact">{page.redactEmails}</option>
+                    <option value="block">{page.blockEmails}</option>
                   </select>
-                  <p className="text-sm text-muted">Recognized credentials always block.</p>
-                  <p className="font-mono text-xs text-muted">Revision {data.policy.revision}</p>
+                  <p className="text-sm text-muted">{page.credentials}</p>
+                  <p className="font-mono text-xs text-muted">{page.revision} {data.policy.revision.toLocaleString(locale)}</p>
                 </div>
                 <div className="panel-footer">
                   <button type="submit" className="button-primary" disabled={busy || stale || emailAction === data.policy.emailAction}>
-                    Save policy
+                    {page.save}
                   </button>
                 </div>
               </form>
@@ -135,43 +142,43 @@ export function Management({ setMutationPending }: { setMutationPending: (pendin
               <section className="panel min-w-0" aria-labelledby="history-title">
                 <div className="panel-heading flex flex-wrap items-center justify-between gap-3">
                   <h2 id="history-title" className="flex items-center gap-2 font-semibold">
-                    <History size={18} className="text-accent" aria-hidden="true" /> Decision history
+                    <History size={18} className="text-accent" aria-hidden="true" /> {page.history}
                   </h2>
                   <button type="button" className="button-secondary" disabled={busy || !data.history.length || confirmPurge} onClick={() => setConfirmPurge(true)}>
-                    Clear history
+                    {page.clear}
                   </button>
                 </div>
                 {confirmPurge && (
                   <div className="space-y-2 border-b border-line p-4 text-sm">
-                    <p>Delete all local decision records? This cannot be undone.</p>
+                    <p>{page.confirmClear}</p>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" className="button-secondary" disabled={busy} onClick={() => setConfirmPurge(false)}>Keep history</button>
-                      <button type="button" className="button-secondary text-blocked" disabled={busy} onClick={handlePurge}>Delete records</button>
+                      <button type="button" className="button-secondary" disabled={busy} onClick={() => setConfirmPurge(false)}>{page.keep}</button>
+                      <button type="button" className="button-secondary text-blocked" disabled={busy} onClick={handlePurge}>{page.delete}</button>
                     </div>
                   </div>
                 )}
                 {data.history.length ? (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead className="bg-field text-xs text-muted">
+                  <div className="overflow-x-auto rounded-b-xl" tabIndex={0} role="region" aria-label={page.recent}>
+                    <table className="history-table">
+                      <thead>
                         <tr>
-                          {['Time', 'Source', 'Decision', 'Findings', 'Policy'].map((label) => <th key={label} scope="col" className="px-3 py-2">{label}</th>)}
+                          {page.columns.map((label) => <th key={label} scope="col">{label}</th>)}
                         </tr>
                       </thead>
                       <tbody>
                         {data.history.map((entry, index) => (
-                          <tr key={index} className="border-b border-line last:border-b-0">
-                            <td className="whitespace-nowrap px-3 py-3">{dates.format(entry.timestampSeconds * 1000)}</td>
-                            <td className="px-3 py-3">{entry.source === 'chrome' ? 'Chrome' : 'Desktop'}</td>
-                            <td className={'px-3 py-3 decision-' + entry.action}>{actions[entry.action]}</td>
-                            <td className="px-3 py-3">{entry.findingCount}</td>
-                            <td className="px-3 py-3">{entry.policyRevision}</td>
+                          <tr key={index}>
+                            <td className="whitespace-nowrap">{dates.format(entry.timestampSeconds * 1000)}</td>
+                            <td>{entry.source === 'chrome' ? 'Chrome' : page.desktopSource}</td>
+                            <td className={'font-semibold decision-' + entry.action}>{messages.actions[entry.action]}</td>
+                            <td>{entry.findingCount.toLocaleString(locale)}</td>
+                            <td>{entry.policyRevision.toLocaleString(locale)}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                ) : <p className="p-5 text-sm text-muted">No local decisions recorded.</p>}
+                ) : <p className="p-5 text-sm text-muted">{page.empty}</p>}
               </section>
             </div>
           )}

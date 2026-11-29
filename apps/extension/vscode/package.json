@@ -1,0 +1,21 @@
+{
+  "name": "veilox-chat-support",
+  "displayName": "VEILOX Chat Support",
+  "description": "Makes VS Code Chat drafts available to VEILOX Desktop through Windows UI Automation.",
+  "version": "0.1.0",
+  "publisher": "veilox",
+  "engines": {
+    "vscode": "^1.110.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/QUANG221222/Veilox.git"
+  },
+  "categories": ["Other"],
+  "files": ["README.md"],
+  "contributes": {
+    "configurationDefaults": {
+      "editor.accessibilitySupport": "on"
+    }
+  }
+}

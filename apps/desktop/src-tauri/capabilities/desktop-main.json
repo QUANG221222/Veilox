@@ -6,9 +6,13 @@
   ],
   "permissions": [
     "allow-desktop-status",
+    "allow-inspect-lines",
     "allow-inspect-text",
+    "allow-rewrite-prompt",
     "allow-load-management",
     "allow-save-policy",
-    "allow-purge-history"
+    "allow-purge-history",
+    "allow-prompt-monitor-status",
+    "allow-prompt-monitor-control"
   ]
 }

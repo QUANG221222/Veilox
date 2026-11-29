@@ -1,0 +1,6 @@
+{
+  "identifier": "prompt-alert",
+  "description": "Read the current line-level warnings in the alert window.",
+  "windows": ["prompt-alert"],
+  "permissions": ["allow-prompt-monitor-status"]
+}

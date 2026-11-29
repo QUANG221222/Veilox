@@ -3,7 +3,7 @@ use crate::{
     policy::{Action, Policy},
     redact,
 };
-use std::fmt;
+use std::{collections::BTreeSet, fmt};
 
 pub const MAX_INPUT_BYTES: usize = 64 * 1024;
 
@@ -38,13 +38,40 @@ pub fn inspect(text: &str) -> Result<Decision, InspectionError> {
     inspect_with_policy(text, &Policy::default())
 }
 
-/// Inspects UTF-8 text using a validated policy.
-pub fn inspect_with_policy(text: &str, policy: &Policy) -> Result<Decision, InspectionError> {
+/// Finds rule matches without deciding a policy action or producing replacement text.
+fn find_matches(text: &str) -> Result<Vec<Finding>, InspectionError> {
     if text.len() > MAX_INPUT_BYTES {
         return Err(InspectionError::InputTooLarge);
     }
+    Ok(detectors::detect(text))
+}
 
-    let findings = detectors::detect(text);
+/// Reports each matching rule once per line, with one-based line numbers.
+pub fn find_matching_lines(
+    text: &str,
+) -> Result<BTreeSet<(usize, detectors::RuleId)>, InspectionError> {
+    let findings = find_matches(text)?;
+    let mut breaks = text
+        .match_indices('\n')
+        .map(|(offset, _)| offset)
+        .peekable();
+    let mut line = 1;
+    let mut lines = BTreeSet::new();
+    for finding in findings {
+        while breaks
+            .next_if(|offset| *offset < finding.range.start)
+            .is_some()
+        {
+            line += 1;
+        }
+        lines.insert((line, finding.rule_id));
+    }
+    Ok(lines)
+}
+
+/// Inspects UTF-8 text using a validated policy.
+pub fn inspect_with_policy(text: &str, policy: &Policy) -> Result<Decision, InspectionError> {
+    let findings = find_matches(text)?;
     let action = policy.decide(&findings);
 
     let sanitized_text = if action == Action::Redact {
